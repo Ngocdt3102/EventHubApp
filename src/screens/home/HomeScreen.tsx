@@ -21,45 +21,9 @@ import { StatusBar } from 'expo-status-bar';
 import Feather from 'react-native-vector-icons/Feather';
 import { colors } from '../../constants/appColor';
 import { fontFamilies } from '../../constants/fontFamilies';
-import { EventData } from '../../types/EventData';
+import { events } from '../../data/events';
 
 const categories = ['All', 'Music', 'Food', 'Art', 'Sports', 'Technology'];
-
-const events: EventData[] = [
-  {
-    id: 'music-concert',
-    category: 'Music',
-    title: 'International Band Music Concert',
-    date: 'Mon, Dec 18 • 8:00 PM',
-    day: '18',
-    location: 'Ho Chi Minh City',
-    price: '$45.00',
-    image:
-      'https://images.unsplash.com/photo-1459749411175-04bf5292ceea?auto=format&fit=crop&w=1000&q=85',
-  },
-  {
-    id: 'food-festival',
-    category: 'Food',
-    title: 'Taste of Saigon Food Festival',
-    date: 'Sat, Dec 23 • 4:30 PM',
-    day: '23',
-    location: 'District 1, Ho Chi Minh City',
-    price: '$18.00',
-    image:
-      'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=1000&q=85',
-  },
-  {
-    id: 'art-exhibition',
-    category: 'Art',
-    title: 'Contemporary Art & Design',
-    date: 'Sun, Dec 24 • 10:00 AM',
-    day: '24',
-    location: 'The Factory Contemporary Arts Centre',
-    price: '$12.00',
-    image:
-      'https://images.unsplash.com/photo-1531058020387-3be344556be6?auto=format&fit=crop&w=1000&q=85',
-  },
-];
 
 const HomeScreen = () => {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
@@ -126,6 +90,7 @@ const HomeScreen = () => {
               <TextInput
                 value={search}
                 onChangeText={setSearch}
+                onFocus={() => navigation.navigate('SearchScreen', { query: search })}
                 placeholder="Search events"
                 placeholderTextColor="#A0A3B1"
                 returnKeyType="search"
