@@ -111,7 +111,10 @@ const HomeScreen = () => {
           <View style={styles.section}>
             <View style={styles.sectionHeading}>
               <Text style={styles.sectionTitle}>Categories</Text>
-              <Pressable accessibilityRole="button">
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => navigation.navigate('SearchScreen')}
+              >
                 <Text style={styles.seeAllText}>See all</Text>
               </Pressable>
             </View>
@@ -156,7 +159,10 @@ const HomeScreen = () => {
                   Find something you love
                 </Text>
               </View>
-              <Pressable accessibilityRole="button">
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => navigation.navigate('SeeAllEvents')}
+              >
                 <Text style={styles.seeAllText}>See all</Text>
               </Pressable>
             </View>
