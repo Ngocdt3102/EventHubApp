@@ -10,6 +10,7 @@ const TabNavigator = () => {
       id="MainTab"
       screenOptions={{
         headerShown: false,
+        tabBarStyle: { display: 'none' },
       }}
     >
       <Tab.Screen name="HomeScreen" component={HomeScreen} />
