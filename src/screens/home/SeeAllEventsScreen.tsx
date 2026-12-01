@@ -10,7 +10,9 @@ import {
 import {
   NavigationProp,
   ParamListBase,
+  RouteProp,
   useNavigation,
+  useRoute,
 } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -18,20 +20,41 @@ import Feather from 'react-native-vector-icons/Feather';
 import { colors } from '../../constants/appColor';
 import { fontFamilies } from '../../constants/fontFamilies';
 import { events } from '../../data/events';
+import { EventFilters } from '../../types/EventFilters';
 
 const categories = ['All', 'Music', 'Food', 'Art', 'Sports', 'Technology'];
+type SeeAllRoute = {
+  SeeAllEvents: {
+    filters?: EventFilters;
+  };
+};
 
 const SeeAllEventsScreen = () => {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
+  const { params } = useRoute<RouteProp<SeeAllRoute, 'SeeAllEvents'>>();
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const filters = params?.filters;
 
   const visibleEvents = useMemo(
-    () =>
-      events.filter(
-        (event) =>
-          selectedCategory === 'All' || event.category === selectedCategory,
-      ),
-    [selectedCategory],
+    () => {
+      return events.filter((event) => {
+        const eventPrice = Number.parseFloat(
+          event.price.replace(/[^\d.]/g, ''),
+        );
+        const matchesCategory =
+          selectedCategory === 'All' || event.category === selectedCategory;
+        const matchesFilters =
+          (!filters?.categories.length ||
+            filters.categories.includes(event.category)) &&
+          (!filters || eventPrice >= filters.minPrice) &&
+          (!filters || eventPrice <= filters.maxPrice) &&
+          (!filters?.location ||
+            event.location.toLowerCase().includes(filters.location.toLowerCase()));
+
+        return matchesCategory && matchesFilters;
+      });
+    },
+    [filters, selectedCategory],
   );
 
   return (
@@ -54,7 +77,7 @@ const SeeAllEventsScreen = () => {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Search events"
-            onPress={() => navigation.navigate('SearchScreen')}
+            onPress={() => navigation.navigate('SearchScreen', { query: '' })}
             style={styles.searchButton}
           >
             <Feather name="search" size={19} color={colors.primary} />
@@ -98,6 +121,12 @@ const SeeAllEventsScreen = () => {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Filter events"
+            onPress={() =>
+              navigation.navigate('Filter', {
+                returnTo: 'SeeAllEvents',
+                filters,
+              })
+            }
             style={styles.sortButton}
           >
             <Feather name="sliders" size={15} color={colors.primary} />

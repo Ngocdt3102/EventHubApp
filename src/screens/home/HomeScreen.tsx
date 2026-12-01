@@ -101,6 +101,9 @@ const HomeScreen = () => {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Filter events"
+                onPress={() =>
+                  navigation.navigate('Filter', { returnTo: 'SeeAllEvents' })
+                }
                 style={styles.filterButton}
               >
                 <Feather name="sliders" size={18} color={colors.primary} />
@@ -113,7 +116,7 @@ const HomeScreen = () => {
               <Text style={styles.sectionTitle}>Categories</Text>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => navigation.navigate('SearchScreen')}
+                onPress={() => navigation.navigate('SearchScreen', { query: '' })}
               >
                 <Text style={styles.seeAllText}>See all</Text>
               </Pressable>

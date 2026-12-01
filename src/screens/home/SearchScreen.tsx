@@ -21,10 +21,12 @@ import Feather from 'react-native-vector-icons/Feather';
 import { colors } from '../../constants/appColor';
 import { fontFamilies } from '../../constants/fontFamilies';
 import { events } from '../../data/events';
+import { EventFilters } from '../../types/EventFilters';
 
 type SearchRoute = {
   SearchScreen: {
     query?: string;
+    filters?: EventFilters;
   };
 };
 
@@ -35,6 +37,7 @@ const SearchScreen = () => {
   const { params } = useRoute<RouteProp<SearchRoute, 'SearchScreen'>>();
   const [query, setQuery] = useState(params.query ?? '');
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const filters = params.filters;
 
   const results = useMemo(() => {
     const searchTerm = query.trim().toLowerCase();
@@ -42,15 +45,23 @@ const SearchScreen = () => {
     return events.filter((event) => {
       const matchesCategory =
         selectedCategory === 'All' || event.category === selectedCategory;
+      const eventPrice = Number.parseFloat(event.price.replace(/[^\d.]/g, ''));
+      const matchesFilters =
+        (!filters?.categories.length ||
+          filters.categories.includes(event.category)) &&
+        (!filters || eventPrice >= filters.minPrice) &&
+        (!filters || eventPrice <= filters.maxPrice) &&
+        (!filters?.location ||
+          event.location.toLowerCase().includes(filters.location.toLowerCase()));
       const matchesQuery =
         searchTerm.length === 0 ||
         `${event.title} ${event.location} ${event.category}`
           .toLowerCase()
           .includes(searchTerm);
 
-      return matchesCategory && matchesQuery;
+      return matchesCategory && matchesFilters && matchesQuery;
     });
-  }, [query, selectedCategory]);
+  }, [filters, query, selectedCategory]);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -81,7 +92,7 @@ const SearchScreen = () => {
             style={styles.searchInput}
             accessibilityLabel="Search events"
           />
-          {query.length > 0 ? (
+          {query.length > 0 && (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Clear search"
@@ -90,9 +101,20 @@ const SearchScreen = () => {
             >
               <Feather name="x" size={17} color="#8D91A7" />
             </Pressable>
-          ) : (
-            <Feather name="sliders" size={18} color={colors.primary} />
           )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Filter events"
+            onPress={() =>
+              navigation.navigate('Filter', {
+                returnTo: 'SearchScreen',
+                filters,
+              })
+            }
+            style={styles.filterButton}
+          >
+            <Feather name="sliders" size={18} color={colors.primary} />
+          </Pressable>
         </View>
 
         <View style={styles.categorySection}>
@@ -259,6 +281,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 14,
     backgroundColor: '#F1F1F5',
+  },
+  filterButton: {
+    width: 28,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   categorySection: {
     marginTop: 22,

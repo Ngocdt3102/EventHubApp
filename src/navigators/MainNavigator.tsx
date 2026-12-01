@@ -4,6 +4,7 @@ import TabNavigator from './TabNavigator';
 import EventDetailsScreen from '../screens/home/EventDetailsScreen';
 import SearchScreen from '../screens/home/SearchScreen';
 import SeeAllEventsScreen from '../screens/home/SeeAllEventsScreen';
+import FilterScreen from '../screens/home/FilterScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -19,6 +20,15 @@ const MainNavigator = () => {
       <Stack.Screen name="EventDetails" component={EventDetailsScreen} />
       <Stack.Screen name="SearchScreen" component={SearchScreen} />
       <Stack.Screen name="SeeAllEvents" component={SeeAllEventsScreen} />
+      <Stack.Screen
+        name="Filter"
+        component={FilterScreen}
+        options={{
+          presentation: 'transparentModal',
+          animation: 'slide_from_bottom',
+          contentStyle: { backgroundColor: 'transparent' },
+        }}
+      />
     </Stack.Navigator>
   );
 };
