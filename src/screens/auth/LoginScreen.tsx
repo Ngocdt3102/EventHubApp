@@ -9,12 +9,14 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { NavigationProp, ParamListBase, useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Feather from 'react-native-vector-icons/Feather';
 import { colors } from '../../constants/appColor';
 import { fontFamilies } from '../../constants/fontFamilies';
 
 const LoginScreen = () => {
+  const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
@@ -137,7 +139,10 @@ const LoginScreen = () => {
 
           <View style={styles.signUpRow}>
             <Text style={styles.signUpPrompt}>Don&apos;t have an account? </Text>
-            <Pressable accessibilityRole="button">
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => navigation.navigate('SignUpScreen')}
+            >
               <Text style={styles.link}>Sign up</Text>
             </Pressable>
           </View>
