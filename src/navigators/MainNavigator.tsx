@@ -12,6 +12,7 @@ import MyProfileScreen from '../screens/home/MyProfileScreen';
 import NotificationScreen from '../screens/home/NotificationScreen';
 import OrganizerProfileScreen from '../screens/home/OrganizerProfileScreen';
 import InviteFriendScreen from '../screens/home/InviteFriendScreen';
+import ShareEventScreen from '../screens/home/ShareEventScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -31,6 +32,7 @@ const MainNavigator = () => {
       <Stack.Screen name="Notifications" component={NotificationScreen} />
       <Stack.Screen name="OrganizerProfile" component={OrganizerProfileScreen} />
       <Stack.Screen name="InviteFriend" component={InviteFriendScreen} />
+      <Stack.Screen name="ShareEvent" component={ShareEventScreen} />
       <Stack.Screen
         name="Menu"
         component={MenuScreen}

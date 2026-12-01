@@ -59,6 +59,14 @@ const EventDetailsScreen = () => {
               <View style={styles.heroActions}>
                 <Pressable
                   accessibilityRole="button"
+                  accessibilityLabel="Share event"
+                  onPress={() => navigation.navigate('ShareEvent', { event })}
+                  style={styles.heroIconButton}
+                >
+                  <Feather name="share-2" size={18} color={colors.text} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
                   accessibilityLabel="Invite friends"
                   onPress={() => navigation.navigate('InviteFriend')}
                   style={styles.heroIconButton}
