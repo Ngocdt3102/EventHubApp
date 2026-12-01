@@ -4,6 +4,7 @@ import { LoginScreen } from '../screens';
 import OnboardingScreen from '../screens/auth/OnboardingSrceen';
 import SignUpScreen from '../screens/auth/SignUpScreen';
 import VerificationScreen from '../screens/auth/VerificationScreen';
+import ResetPasswordScreen from '../screens/auth/ResetPasswordScreen';
 import { StyleSheet } from 'react-native';
 import { colors } from '../constants/appColor';
 
@@ -21,6 +22,7 @@ const AuthNavigator = () => {
       <Stack.Screen name="LoginScreen" component={LoginScreen} />
       <Stack.Screen name="SignUpScreen" component={SignUpScreen} />
       <Stack.Screen name="VerificationScreen" component={VerificationScreen} />
+      <Stack.Screen name="ResetPasswordScreen" component={ResetPasswordScreen} />
     </Stack.Navigator>
   );
 };

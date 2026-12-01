@@ -62,7 +62,10 @@ const LoginScreen = () => {
 
             <View style={styles.passwordLabelRow}>
               <Text style={styles.label}>Password</Text>
-              <Pressable accessibilityRole="button">
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => navigation.navigate('ResetPasswordScreen')}
+              >
                 <Text style={styles.link}>Forgot password?</Text>
               </Pressable>
             </View>
