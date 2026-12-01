@@ -56,20 +56,30 @@ const EventDetailsScreen = () => {
               >
                 <Feather name="arrow-left" size={20} color={colors.text} />
               </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  isFavorite ? 'Remove from favorites' : 'Add to favorites'
-                }
-                onPress={() => setIsFavorite((value) => !value)}
-                style={styles.heroIconButton}
-              >
-                <Feather
-                  name="heart"
-                  size={19}
-                  color={isFavorite ? '#FF5A7A' : colors.text}
-                />
-              </Pressable>
+              <View style={styles.heroActions}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Invite friends"
+                  onPress={() => navigation.navigate('InviteFriend')}
+                  style={styles.heroIconButton}
+                >
+                  <Feather name="user-plus" size={18} color={colors.text} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    isFavorite ? 'Remove from favorites' : 'Add to favorites'
+                  }
+                  onPress={() => setIsFavorite((value) => !value)}
+                  style={styles.heroIconButton}
+                >
+                  <Feather
+                    name="heart"
+                    size={19}
+                    color={isFavorite ? '#FF5A7A' : colors.text}
+                  />
+                </Pressable>
+              </View>
             </View>
             <View style={styles.categoryBadge}>
               <Text style={styles.categoryText}>{event.category}</Text>
@@ -217,6 +227,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 14,
     backgroundColor: colors.white,
+  },
+  heroActions: {
+    flexDirection: 'row',
+    gap: 10,
   },
   categoryBadge: {
     alignSelf: 'flex-start',
