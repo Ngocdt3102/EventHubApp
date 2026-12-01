@@ -30,7 +30,7 @@ const MenuScreen = () => {
     {
       label: 'My Profile',
       icon: 'user',
-      onPress: () => showUnavailable('My Profile'),
+      onPress: () => navigation.navigate('MyProfile'),
     },
     {
       label: 'Messages',
