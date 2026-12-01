@@ -6,6 +6,7 @@ import SearchScreen from '../screens/home/SearchScreen';
 import SeeAllEventsScreen from '../screens/home/SeeAllEventsScreen';
 import FilterScreen from '../screens/home/FilterScreen';
 import MapViewScreen from '../screens/home/MapViewScreen';
+import MyEventsScreen from '../screens/home/MyEventsScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -20,6 +21,7 @@ const MainNavigator = () => {
       <Stack.Screen name="Main" component={TabNavigator} />
       <Stack.Screen name="EventDetails" component={EventDetailsScreen} />
       <Stack.Screen name="MapView" component={MapViewScreen} />
+      <Stack.Screen name="MyEvents" component={MyEventsScreen} />
       <Stack.Screen name="SearchScreen" component={SearchScreen} />
       <Stack.Screen name="SeeAllEvents" component={SeeAllEventsScreen} />
       <Stack.Screen
