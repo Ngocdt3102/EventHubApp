@@ -122,6 +122,7 @@ const EventDetailsScreen = () => {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Open map"
+                  onPress={() => navigation.navigate('MapView', { event })}
                   style={styles.mapButton}
                 >
                   <Feather name="navigation" size={16} color={colors.primary} />

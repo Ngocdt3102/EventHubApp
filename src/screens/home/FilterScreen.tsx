@@ -23,7 +23,7 @@ import { EventFilters } from '../../types/EventFilters';
 
 type FilterRouteParams = {
   Filter: {
-    returnTo: 'SearchScreen' | 'SeeAllEvents';
+    returnTo: 'SearchScreen' | 'SeeAllEvents' | 'MapView';
     filters?: EventFilters;
   };
 };
