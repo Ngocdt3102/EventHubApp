@@ -85,7 +85,11 @@ const EventDetailsScreen = () => {
               </View>
             </View>
 
-            <View style={styles.organizerRow}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => navigation.navigate('OrganizerProfile')}
+              style={styles.organizerRow}
+            >
               <View style={styles.organizerAvatar}>
                 <Feather name="music" size={17} color={colors.primary} />
               </View>
@@ -93,10 +97,10 @@ const EventDetailsScreen = () => {
                 <Text style={styles.organizerName}>EventHub Organizer</Text>
                 <Text style={styles.organizerCaption}>Event organizer</Text>
               </View>
-              <Pressable accessibilityRole="button" style={styles.followButton}>
+              <View style={styles.followButton}>
                 <Text style={styles.followText}>Follow</Text>
-              </Pressable>
-            </View>
+              </View>
+            </Pressable>
 
             <View style={styles.factsCard}>
               <View style={styles.factRow}>
