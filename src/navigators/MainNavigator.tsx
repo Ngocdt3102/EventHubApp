@@ -7,6 +7,7 @@ import SeeAllEventsScreen from '../screens/home/SeeAllEventsScreen';
 import FilterScreen from '../screens/home/FilterScreen';
 import MapViewScreen from '../screens/home/MapViewScreen';
 import MyEventsScreen from '../screens/home/MyEventsScreen';
+import MenuScreen from '../screens/home/MenuScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -22,6 +23,15 @@ const MainNavigator = () => {
       <Stack.Screen name="EventDetails" component={EventDetailsScreen} />
       <Stack.Screen name="MapView" component={MapViewScreen} />
       <Stack.Screen name="MyEvents" component={MyEventsScreen} />
+      <Stack.Screen
+        name="Menu"
+        component={MenuScreen}
+        options={{
+          presentation: 'transparentModal',
+          animation: 'slide_from_left',
+          contentStyle: { backgroundColor: 'transparent' },
+        }}
+      />
       <Stack.Screen name="SearchScreen" component={SearchScreen} />
       <Stack.Screen name="SeeAllEvents" component={SeeAllEventsScreen} />
       <Stack.Screen

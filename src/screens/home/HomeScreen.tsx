@@ -67,12 +67,22 @@ const HomeScreen = () => {
         >
           <View style={styles.header}>
             <View style={styles.headerTop}>
-              <View>
-                <Text style={styles.greeting}>Hello, Ngoc</Text>
-                <View style={styles.locationRow}>
-                  <Feather name="map-pin" size={13} color="#E4E7FF" />
-                  <Text style={styles.locationLabel}>Ho Chi Minh City</Text>
-                  <Feather name="chevron-down" size={14} color="#E4E7FF" />
+              <View style={styles.welcomeInfo}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Open menu"
+                  onPress={() => navigation.navigate('Menu')}
+                  style={styles.menuButton}
+                >
+                  <Feather name="menu" size={22} color={colors.white} />
+                </Pressable>
+                <View>
+                  <Text style={styles.greeting}>Hello, Ngoc</Text>
+                  <View style={styles.locationRow}>
+                    <Feather name="map-pin" size={13} color="#E4E7FF" />
+                    <Text style={styles.locationLabel}>Ho Chi Minh City</Text>
+                    <Feather name="chevron-down" size={14} color="#E4E7FF" />
+                  </View>
                 </View>
               </View>
               <Pressable
@@ -305,6 +315,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 21,
+  },
+  welcomeInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+  },
+  menuButton: {
+    width: 42,
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.16)',
   },
   greeting: {
     color: colors.white,
