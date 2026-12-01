@@ -9,6 +9,11 @@ import {
   View,
 } from 'react-native';
 import {
+  NavigationProp,
+  ParamListBase,
+  useNavigation,
+} from '@react-navigation/native';
+import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
@@ -16,10 +21,11 @@ import { StatusBar } from 'expo-status-bar';
 import Feather from 'react-native-vector-icons/Feather';
 import { colors } from '../../constants/appColor';
 import { fontFamilies } from '../../constants/fontFamilies';
+import { EventData } from '../../types/EventData';
 
 const categories = ['All', 'Music', 'Food', 'Art', 'Sports', 'Technology'];
 
-const events = [
+const events: EventData[] = [
   {
     id: 'music-concert',
     category: 'Music',
@@ -56,6 +62,7 @@ const events = [
 ];
 
 const HomeScreen = () => {
+  const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [search, setSearch] = useState('');
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
@@ -194,7 +201,13 @@ const HomeScreen = () => {
                 const isFavorite = favoriteIds.includes(event.id);
 
                 return (
-                  <View key={event.id} style={styles.eventCard}>
+                  <Pressable
+                    key={event.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View ${event.title}`}
+                    onPress={() => navigation.navigate('EventDetails', { event })}
+                    style={styles.eventCard}
+                  >
                     <ImageBackground
                       source={{ uri: event.image }}
                       style={styles.eventImage}
@@ -212,7 +225,10 @@ const HomeScreen = () => {
                             ? `Remove ${event.title} from favorites`
                             : `Add ${event.title} to favorites`
                         }
-                        onPress={() => toggleFavorite(event.id)}
+                        onPress={(pressEvent) => {
+                          pressEvent.stopPropagation();
+                          toggleFavorite(event.id);
+                        }}
                         style={styles.favoriteButton}
                       >
                         <Feather
@@ -252,7 +268,7 @@ const HomeScreen = () => {
                         </Text>
                       </View>
                     </View>
-                  </View>
+                  </Pressable>
                 );
               })
             ) : (
