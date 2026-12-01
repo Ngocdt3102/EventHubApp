@@ -122,6 +122,7 @@ const SignUpScreen = () => {
 
             <Pressable
               accessibilityRole="button"
+              onPress={() => navigation.navigate('VerificationScreen')}
               style={({ pressed }) => [
                 styles.createButton,
                 pressed && styles.buttonPressed,
