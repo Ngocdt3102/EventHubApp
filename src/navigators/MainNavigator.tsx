@@ -9,6 +9,7 @@ import MapViewScreen from '../screens/home/MapViewScreen';
 import MyEventsScreen from '../screens/home/MyEventsScreen';
 import MenuScreen from '../screens/home/MenuScreen';
 import MyProfileScreen from '../screens/home/MyProfileScreen';
+import NotificationScreen from '../screens/home/NotificationScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -25,6 +26,7 @@ const MainNavigator = () => {
       <Stack.Screen name="MapView" component={MapViewScreen} />
       <Stack.Screen name="MyEvents" component={MyEventsScreen} />
       <Stack.Screen name="MyProfile" component={MyProfileScreen} />
+      <Stack.Screen name="Notifications" component={NotificationScreen} />
       <Stack.Screen
         name="Menu"
         component={MenuScreen}

@@ -36,7 +36,7 @@ const MenuScreen = () => {
       label: 'Messages',
       icon: 'message-circle',
       badge: '3',
-      onPress: () => showUnavailable('Messages'),
+      onPress: () => navigation.navigate('Notifications'),
     },
     {
       label: 'Calendar',

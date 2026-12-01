@@ -88,6 +88,7 @@ const HomeScreen = () => {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Notifications"
+                onPress={() => navigation.navigate('Notifications')}
                 style={styles.notificationButton}
               >
                 <Feather name="bell" size={19} color={colors.white} />
