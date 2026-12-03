@@ -179,6 +179,15 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
     }
     if (path === '/events' && req.method === 'GET') return { events: all('SELECT payload FROM events ORDER BY rowid DESC').map(row => JSON.parse(row.payload)) };
     const user = requireUser(req);
+    if (path === '/checkout/pro') {
+      limit('pro:' + user.id, 30, 600000);
+      const price = billingEnv.STRIPE_PRO_PRICE_ID;
+      if (!/^price_[A-Za-z0-9]+$/.test(price ?? '')) throw fail(503, 'The Pro plan is not configured.');
+      if (body.command === 'manage') return billing.manage(user, 'pro');
+      return billing.checkout(user, 'pro', {
+        mode: 'subscription', 'line_items[0][quantity]': '1', 'line_items[0][price]': price,
+      }, body.command === 'start');
+    }
     if (path === '/checkout/ticket') {
       limit('checkout:' + user.id, 30, 600000);
       const id = text(body.eventId, 80);
@@ -294,7 +303,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
     throw fail(404, 'Endpoint not found.');
   }
   const root = staticDir && resolve(staticDir);
-  const apiPaths = new Set(['/login','/signup','/password/reset/request','/password/reset/confirm','/verification/resend','/verification/confirm','/me','/logout','/profile','/events','/bookings','/bookmarks','/support','/settings','/messages','/notifications','/invitations','/checkout/ticket','/oauth/exchange','/oauth/native/start','/oauth/native/poll']);
+  const apiPaths = new Set(['/login','/signup','/password/reset/request','/password/reset/confirm','/verification/resend','/verification/confirm','/me','/logout','/profile','/events','/bookings','/bookmarks','/support','/settings','/messages','/notifications','/invitations','/checkout/ticket','/checkout/pro','/oauth/exchange','/oauth/native/start','/oauth/native/poll']);
   const server = createServer(async (req, res) => {
     const allowed = req.headers.origin && req.headers.origin === origin;
     if (allowed) res.setHeader('Access-Control-Allow-Origin', origin);

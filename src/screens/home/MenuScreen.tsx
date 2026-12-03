@@ -25,10 +25,6 @@ const MenuScreen = () => {
   const { profile, setSession } = useAuthSession();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
 
-  const showUnavailable = (title: string) => {
-    Alert.alert(title, 'This feature is not connected in the demo app.');
-  };
-
   const menuItems = [
     {
       label: 'My Profile',
@@ -119,7 +115,7 @@ const MenuScreen = () => {
 
           <Pressable
             accessibilityRole="button"
-            onPress={() => showUnavailable('Upgrade Pro')}
+            onPress={() => navigation.navigate('Pro')}
             style={styles.upgradeButton}
           >
             <Feather name="award" size={20} color="#00C9D0" />

@@ -5,7 +5,32 @@ import { createEventHub } from './eventhub.mjs';
 
 test('verified accounts, profiles, global events and isolated ticket reservations', async (t) => {
   const outbox = [];
-  const server = createEventHub({ sendCode: async (message) => outbox.push(message) });
+  const originalFetch = globalThis.fetch;
+  let paid = false;
+  globalThis.fetch = async (url, options) => {
+    if (!String(url).startsWith('https://api.stripe.com/v1/')) return originalFetch(url, options);
+    const path = new URL(url).pathname;
+    if (path === '/v1/checkout/sessions' && options.method === 'POST') {
+      if (options.body.get('mode') === 'subscription') {
+        assert.equal(options.body.get('line_items[0][price]'), 'price_example');
+        return Response.json({ id: 'cs_pro', url: 'https://checkout.stripe.com/example-pro' });
+      }
+      assert.equal(options.body.get('line_items[0][price_data][unit_amount]'), '1000');
+      return Response.json({ id: 'cs_ticket', url: 'https://checkout.stripe.com/example-ticket' });
+    }
+    if (path === '/v1/checkout/sessions/cs_ticket') return Response.json(paid
+      ? { status: 'complete', payment_status: 'paid' }
+      : { status: 'open', payment_status: 'unpaid', url: 'https://checkout.stripe.com/example-ticket' });
+    if (path === '/v1/checkout/sessions/cs_pro') return Response.json({ status: 'complete', subscription: 'sub_test', customer: 'cus_test' });
+    if (path === '/v1/subscriptions/sub_test') return Response.json({ status: 'active' });
+    if (path === '/v1/billing_portal/sessions') return Response.json({ url: 'https://billing.stripe.com/example' });
+    throw Error('Unexpected Stripe request ' + path);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const server = createEventHub({
+    sendCode: async (message) => outbox.push(message), origin: 'http://127.0.0.1:8099',
+    billingEnv: { STRIPE_SECRET_KEY: 'test', STRIPE_PRO_PRICE_ID: 'price_example' },
+  });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise(resolve => server.close(resolve)));
@@ -47,6 +72,31 @@ test('verified accounts, profiles, global events and isolated ticket reservation
   assert.deepEqual((await api('/bookings', { eventId: event.id }, first)).booking, booking);
   await api('/bookings', { eventId: event.id }, second, 409);
   assert.deepEqual((await api('/bookings', null, second)).bookings, []);
+  await api('/bookmarks', { eventId: event.id, saved: true }, first);
+  assert.deepEqual((await api('/bookmarks', null, first)).bookmarks, [event.id]);
+  assert.deepEqual((await api('/bookmarks', null, second)).bookmarks, []);
+  await api('/bookmarks', { eventId: event.id, saved: false }, first);
+  assert.deepEqual((await api('/bookmarks', null, first)).bookmarks, []);
+  assert.ok((await api('/support', { subject: 'Ticket question', body: 'Could you check my reservation?' }, first)).id);
+  await api('/messages', { email: 'other@example.test', content: 'See you at the fair' }, first);
+  assert.equal((await api('/messages', null, second)).messages[0].content, 'See you at the fair');
+  await api('/invitations', { email: 'other@example.test', eventId: event.id }, first);
+  const { notifications } = await api('/notifications', null, second);
+  assert.deepEqual(notifications.map(item => item.type).sort(), ['invite', 'message']);
+  await api('/settings', { notifications: false }, second);
+  assert.deepEqual((await api('/notifications', null, second)).notifications, []);
+  await api('/settings', { notifications: true }, second);
+  await api('/notifications', { ids: notifications.map(item => item.id) }, second);
+  assert.deepEqual((await api('/notifications', null, second)).notifications, []);
+  const paidEvent = (await api('/events', { ...input, title: 'Paid Fair', price: 10 }, first)).event;
+  await api('/checkout/ticket', { eventId: paidEvent.id, start: true }, second, 409);
+  await api('/bookings', { eventId: paidEvent.id }, second);
+  assert.equal((await api('/checkout/ticket', { eventId: paidEvent.id, start: true, amount: 1 }, second)).status, 'open');
+  paid = true;
+  assert.equal((await api('/checkout/ticket', { eventId: paidEvent.id }, second)).status, 'paid');
+  assert.equal((await api('/checkout/pro', { command: 'start' }, first)).status, 'open');
+  assert.equal((await api('/checkout/pro', { command: 'status' }, first)).status, 'active');
+  assert.equal((await api('/checkout/pro', { command: 'manage' }, first)).url, 'https://billing.stripe.com/example');
   const { challengeId } = await api('/password/reset/request', { email: 'first@example.test' });
   await api('/password/reset/confirm', { challengeId, code: outbox.at(-1).code, newPassword: 'new-demo-password' });
   await api('/me', null, first, 401);

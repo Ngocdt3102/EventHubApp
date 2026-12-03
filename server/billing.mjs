@@ -46,5 +46,15 @@ export function createBilling({ origin, env, one, run, fail }) {
     return { status: 'open', url: session.url };
   }
 
-  return { checkout };
+  async function manage(user, product) {
+    const row = one('SELECT stripeId FROM billing_sessions WHERE userId=? AND product=?', user.id, product);
+    if (!row) throw fail(404, 'No subscription was found.');
+    const session = await stripe('checkout/sessions/' + encodeURIComponent(row.stripeId));
+    if (typeof session.customer !== 'string') throw fail(409, 'No billing profile is available.');
+    const portal = await stripe('billing_portal/sessions', { customer: session.customer, return_url: origin + '/' });
+    if (typeof portal.url !== 'string') throw fail(502, 'Invalid billing portal response.');
+    return { url: portal.url };
+  }
+
+  return { checkout, manage };
 }

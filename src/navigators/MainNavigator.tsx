@@ -14,6 +14,7 @@ import OrganizerProfileScreen from '../screens/home/OrganizerProfileScreen';
 import InviteFriendScreen from '../screens/home/InviteFriendScreen';
 import ShareEventScreen from '../screens/home/ShareEventScreen';
 import ScreenFocus from './ScreenFocus';
+import ProScreen from '../screens/home/ProScreen';
 import CheckoutScreen from '../screens/home/CheckoutScreen';
 import MessagesScreen from '../screens/home/MessagesScreen';
 import SettingsScreen from '../screens/home/SettingsScreen';
@@ -34,6 +35,7 @@ const MainNavigator = () => {
       }}
     >
       <Stack.Screen name="Main" component={TabNavigator} />
+      <Stack.Screen name="Pro" component={ProScreen} options={{ headerShown: true, title: "Upgrade Pro" }} />
       <Stack.Screen name="Checkout" component={CheckoutScreen} options={{ headerShown: true, title: "Ticket payment" }} />
       <Stack.Screen name="Messages" component={MessagesScreen} options={{ headerShown: true, title: "Messages" }} />
       <Stack.Screen name="Settings" component={SettingsScreen} options={{ headerShown: true, title: "Settings" }} />
