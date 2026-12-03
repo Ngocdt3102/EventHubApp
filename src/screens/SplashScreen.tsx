@@ -1,6 +1,5 @@
 import React from 'react';
 import {ActivityIndicator, Image, ImageBackground} from 'react-native';
-import {appInfors} from '../constants/appInfors';
 import SpaceComponent from '../components/SpaceComponent';
 import {colors} from '../constants/appColor';
 
@@ -17,7 +16,9 @@ const SplashScreen = () => {
       <Image
         source={require('../assets/images/logo.png')}
         style={{
-          width: appInfors.sizes.WIDTH * 0.7,
+          width: '70%',
+          maxWidth: 512,
+          aspectRatio: 512 / 123,
           resizeMode: 'contain',
         }}
       />

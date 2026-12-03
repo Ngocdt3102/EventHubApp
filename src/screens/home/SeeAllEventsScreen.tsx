@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ImageBackground,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,10 +15,12 @@ import {
 } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import EventImageBackground from '../../components/EventImageBackground';
 import Feather from 'react-native-vector-icons/Feather';
 import { colors } from '../../constants/appColor';
 import { fontFamilies } from '../../constants/fontFamilies';
-import { events } from '../../data/events';
+import { useAuthSession } from '../../auth/AuthSession';
+import { eventMonthLabel, matchesEventDate } from '../../data/eventDates';
 import { EventFilters } from '../../types/EventFilters';
 
 const categories = ['All', 'Music', 'Food', 'Art', 'Sports', 'Technology'];
@@ -30,6 +31,7 @@ type SeeAllRoute = {
 };
 
 const SeeAllEventsScreen = () => {
+  const { events } = useAuthSession();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const { params } = useRoute<RouteProp<SeeAllRoute, 'SeeAllEvents'>>();
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -48,13 +50,14 @@ const SeeAllEventsScreen = () => {
             filters.categories.includes(event.category)) &&
           (!filters || eventPrice >= filters.minPrice) &&
           (!filters || eventPrice <= filters.maxPrice) &&
-          (!filters?.location ||
+          matchesEventDate(event.localDate, filters?.date) &&
+        (!filters?.location ||
             event.location.toLowerCase().includes(filters.location.toLowerCase()));
 
         return matchesCategory && matchesFilters;
       });
     },
-    [filters, selectedCategory],
+    [events, filters, selectedCategory],
   );
 
   return (
@@ -150,13 +153,13 @@ const SeeAllEventsScreen = () => {
                   pressed && styles.cardPressed,
                 ]}
               >
-                <ImageBackground
-                  source={{ uri: event.image }}
+                <EventImageBackground
+                  event={event}
                   style={styles.eventImage}
                   imageStyle={styles.eventImageCorners}
                 >
                   <View style={styles.dateBadge}>
-                    <Text style={styles.month}>DEC</Text>
+                    <Text style={styles.month}>{eventMonthLabel(event.localDate)}</Text>
                     <Text style={styles.day}>{event.day}</Text>
                   </View>
                   <Pressable
@@ -167,7 +170,7 @@ const SeeAllEventsScreen = () => {
                   >
                     <Feather name="heart" size={17} color={colors.text} />
                   </Pressable>
-                </ImageBackground>
+                </EventImageBackground>
 
                 <View style={styles.eventInfo}>
                   <View style={styles.categoryTag}>

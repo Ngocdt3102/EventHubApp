@@ -1,5 +1,7 @@
+import { useAuthSession } from '../../auth/AuthSession';
+import { localDateKey } from '../../data/eventDates';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   NavigationProp,
   ParamListBase,
@@ -68,11 +70,17 @@ const EmptyEventsIllustration = () => (
 );
 
 const MyEventsScreen = () => {
+  const { bookings, events, dataError } = useAuthSession();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const [selectedTab, setSelectedTab] = useState<'upcoming' | 'past'>(
     'upcoming',
   );
   const isUpcoming = selectedTab === 'upcoming';
+  const today = localDateKey(new Date());
+  const tickets = bookings.flatMap(({ eventId }) => {
+    const event = events.find((item) => item.id === eventId);
+    return event && ((event.localDate ?? today) >= today) === isUpcoming ? [event] : [];
+  });
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
@@ -113,17 +121,24 @@ const MyEventsScreen = () => {
           })}
         </View>
 
-        <View style={styles.emptyState}>
-          <EmptyEventsIllustration />
-          <Text style={styles.emptyTitle}>
-            {isUpcoming ? 'No Upcoming Event' : 'No Past Event'}
-          </Text>
-          <Text style={styles.emptyMessage}>
-            {isUpcoming
-              ? 'Lorem ipsum dolor sit amet,\nconsectetur'
-              : 'Your past event tickets will appear here.'}
-          </Text>
-        </View>
+        {dataError ? <Text accessibilityRole="alert" style={{ padding: 16, color: '#A32030' }}>{dataError}</Text> : null}
+        {tickets.length ? (
+          <ScrollView>
+            {tickets.map((event) => (
+              <Pressable accessibilityRole="button" key={event.id} style={{ padding: 18 }} onPress={() => navigation.navigate('EventDetails', { event })}>
+                <Text style={styles.emptyTitle}>{event.title}</Text>
+                <Text style={styles.emptyMessage}>{event.date} ? {event.location}</Text>
+                <Text style={{ color: colors.primary }}>Reserved</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        ) : (
+          <View style={styles.emptyState}>
+            <EmptyEventsIllustration />
+            <Text style={styles.emptyTitle}>{isUpcoming ? 'No Upcoming Event' : 'No Past Event'}</Text>
+            <Text style={styles.emptyMessage}>Your reserved tickets will appear here.</Text>
+          </View>
+        )}
 
         <Pressable
           accessibilityRole="button"

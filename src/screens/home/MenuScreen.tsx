@@ -19,7 +19,10 @@ import Feather from 'react-native-vector-icons/Feather';
 import { colors } from '../../constants/appColor';
 import { fontFamilies } from '../../constants/fontFamilies';
 
+import { useAuthSession } from '../../auth/AuthSession';
+
 const MenuScreen = () => {
+  const { profile, setSession } = useAuthSession();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
 
   const showUnavailable = (title: string) => {
@@ -66,11 +69,13 @@ const MenuScreen = () => {
     {
       label: 'Sign Out',
       icon: 'log-out',
-      onPress: () =>
-        Alert.alert(
-          'Sign Out',
-          'This demo app does not have an authentication service.',
-        ),
+      onPress: async () => {
+        try {
+          await setSession(null);
+        } catch {
+          Alert.alert('Sign Out', 'Could not sign out. Try again.');
+        }
+      },
     },
   ];
 
@@ -82,11 +87,14 @@ const MenuScreen = () => {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.drawerContent}
         >
-          <Image
-            source={require('../../assets/images/menu-avatar.png')}
-            style={styles.avatar}
-          />
-          <Text style={styles.name}>Ashfak Sayem</Text>
+          {profile?.photo ? (
+            <Image source={{ uri: profile.photo }} style={styles.avatar} />
+          ) : (
+            <View style={[styles.avatar, { alignItems: 'center', justifyContent: 'center', backgroundColor: '#EEF0FF' }]}>
+              <Feather name="user" size={24} color={colors.primary} />
+            </View>
+          )}
+          <Text style={styles.name}>{profile?.name ?? 'EventHub member'}</Text>
 
           <View style={styles.menuList}>
             {menuItems.map(({ label, icon, badge, onPress }) => (
@@ -137,6 +145,7 @@ const styles = StyleSheet.create({
   },
   drawer: {
     width: '68%',
+    maxWidth: 320,
     backgroundColor: colors.white,
     shadowColor: '#120D26',
     shadowOffset: { width: 8, height: 0 },
@@ -147,23 +156,24 @@ const styles = StyleSheet.create({
   drawerContent: {
     flexGrow: 1,
     paddingTop: 45,
-    paddingHorizontal: 25,
+    paddingHorizontal: 16,
     paddingBottom: 34,
   },
   avatar: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
   },
   name: {
     color: '#000000',
-    fontFamily: fontFamilies.medium,
+    fontFamily: fontFamilies.bold,
     fontSize: 18,
     marginTop: 12,
   },
   menuList: {
-    marginTop: 35,
-    gap: 13,
+    marginTop: 20,
+    marginBottom: 20,
+    gap: 4,
   },
   menuItem: {
     minHeight: 44,
@@ -196,7 +206,7 @@ const styles = StyleSheet.create({
   menuLabel: {
     color: '#111111',
     fontFamily: fontFamilies.regular,
-    fontSize: 15,
+    fontSize: 14,
   },
   upgradeButton: {
     height: 46,

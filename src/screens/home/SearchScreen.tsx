@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ImageBackground,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,10 +16,12 @@ import {
 } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import EventImageBackground from '../../components/EventImageBackground';
 import Feather from 'react-native-vector-icons/Feather';
 import { colors } from '../../constants/appColor';
 import { fontFamilies } from '../../constants/fontFamilies';
-import { events } from '../../data/events';
+import { useAuthSession } from '../../auth/AuthSession';
+import { matchesEventDate } from '../../data/eventDates';
 import { EventFilters } from '../../types/EventFilters';
 
 type SearchRoute = {
@@ -33,6 +34,7 @@ type SearchRoute = {
 const categories = ['All', 'Music', 'Food', 'Art', 'Sports', 'Technology'];
 
 const SearchScreen = () => {
+  const { events } = useAuthSession();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const { params } = useRoute<RouteProp<SearchRoute, 'SearchScreen'>>();
   const [query, setQuery] = useState(params.query ?? '');
@@ -51,6 +53,7 @@ const SearchScreen = () => {
           filters.categories.includes(event.category)) &&
         (!filters || eventPrice >= filters.minPrice) &&
         (!filters || eventPrice <= filters.maxPrice) &&
+        matchesEventDate(event.localDate, filters?.date) &&
         (!filters?.location ||
           event.location.toLowerCase().includes(filters.location.toLowerCase()));
       const matchesQuery =
@@ -61,7 +64,7 @@ const SearchScreen = () => {
 
       return matchesCategory && matchesFilters && matchesQuery;
     });
-  }, [filters, query, selectedCategory]);
+  }, [events, filters, query, selectedCategory]);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -173,8 +176,8 @@ const SearchScreen = () => {
                   pressed && styles.cardPressed,
                 ]}
               >
-                <ImageBackground
-                  source={{ uri: event.image }}
+                <EventImageBackground
+                  event={event}
                   style={styles.resultImage}
                   imageStyle={styles.resultImageCorners}
                 >
@@ -183,7 +186,7 @@ const SearchScreen = () => {
                       {event.category}
                     </Text>
                   </View>
-                </ImageBackground>
+                </EventImageBackground>
                 <View style={styles.resultInfo}>
                   <Text style={styles.resultTitle} numberOfLines={2}>
                     {event.title}

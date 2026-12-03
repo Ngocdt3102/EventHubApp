@@ -13,17 +13,40 @@ import { NavigationProp, ParamListBase, useNavigation } from '@react-navigation/
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Feather from 'react-native-vector-icons/Feather';
 import { colors } from '../../constants/appColor';
+import AuthBackdrop from './AuthBackdrop';
 import { fontFamilies } from '../../constants/fontFamilies';
+
+import { isValidEmail, startChallenge } from '../../auth/authApi';
+import { useAuthSubmit } from '../../auth/useAuthSubmit';
 
 const SignUpScreen = () => {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [confirmedPassword, setConfirmedPassword] = useState('');
   const [password, setPassword] = useState('');
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
+  const { busy, message, setMessage, submit } = useAuthSubmit();
+  async function handleSubmit() {
+    const address = email.trim();
+    if (!name.trim() || !isValidEmail(address) || password.length < 8) {
+      setMessage('Enter your name, a valid email address, and a password with at least 8 characters.');
+      return;
+    }
+    if (password !== confirmedPassword) {
+      setMessage('The passwords do not match.');
+      return;
+    }
+    await submit(async () => {
+      const challenge = await startChallenge('signup', address, { name: name.trim(), password });
+      navigation.navigate('VerificationScreen', { challenge });
+    });
+  }
+
   return (
     <SafeAreaView style={styles.safeArea}>
+      <AuthBackdrop />
       <KeyboardAvoidingView
         style={styles.keyboardAvoid}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -42,13 +65,7 @@ const SignUpScreen = () => {
             <Feather name="arrow-left" size={20} color={colors.text} />
           </Pressable>
 
-          <View style={styles.logoMark}>
-            <Feather name="calendar" size={24} color={colors.white} />
-          </View>
-          <Text style={styles.title}>Create account</Text>
-          <Text style={styles.subtitle}>
-            Join EventHub and discover your next event.
-          </Text>
+          <Text style={styles.title}>Sign up</Text>
 
           <View style={styles.form}>
             <Text style={styles.label}>Full name</Text>
@@ -58,7 +75,7 @@ const SignUpScreen = () => {
                 value={name}
                 onChangeText={setName}
                 placeholder="Enter your full name"
-                placeholderTextColor="#A6A6B0"
+                placeholderTextColor="#747688"
                 autoComplete="name"
                 textContentType="name"
                 returnKeyType="next"
@@ -74,7 +91,7 @@ const SignUpScreen = () => {
                 value={email}
                 onChangeText={setEmail}
                 placeholder="Enter your email"
-                placeholderTextColor="#A6A6B0"
+                placeholderTextColor="#747688"
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoComplete="email"
@@ -92,7 +109,7 @@ const SignUpScreen = () => {
                 value={password}
                 onChangeText={setPassword}
                 placeholder="Create a password"
-                placeholderTextColor="#A6A6B0"
+                placeholderTextColor="#747688"
                 secureTextEntry={!isPasswordVisible}
                 autoComplete="new-password"
                 textContentType="newPassword"
@@ -120,15 +137,34 @@ const SignUpScreen = () => {
               Use at least 8 characters for your password.
             </Text>
 
+            <Text style={styles.label}>Confirm password</Text>
+            <View style={styles.inputContainer}>
+              <Feather name="lock" size={18} color="#9B9BA8" />
+              <TextInput
+                accessibilityLabel="Confirm password"
+                autoComplete="new-password"
+                onChangeText={setConfirmedPassword}
+                placeholder="Re-enter your password"
+                placeholderTextColor="#747688"
+                secureTextEntry={!isPasswordVisible}
+                style={styles.input}
+                value={confirmedPassword}
+              />
+            </View>
+
+            {message ? <Text accessibilityRole="alert" style={styles.formError}>{message}</Text> : null}
+
             <Pressable
               accessibilityRole="button"
-              onPress={() => navigation.navigate('VerificationScreen')}
+              accessibilityState={{ busy }}
+              disabled={busy}
+              onPress={handleSubmit}
               style={({ pressed }) => [
                 styles.createButton,
                 pressed && styles.buttonPressed,
               ]}
             >
-              <Text style={styles.createButtonText}>CREATE ACCOUNT</Text>
+              <Text style={styles.createButtonText}>{busy ? 'PLEASE WAIT...' : 'CREATE ACCOUNT'}</Text>
               <Feather name="arrow-right" size={18} color={colors.white} />
             </Pressable>
           </View>
@@ -149,6 +185,7 @@ const SignUpScreen = () => {
 };
 
 const styles = StyleSheet.create({
+  formError: { color: '#A32030', marginTop: 12, fontSize: 14 },
   safeArea: {
     flex: 1,
     backgroundColor: colors.white,
@@ -158,10 +195,12 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
-    paddingHorizontal: 28,
-    paddingTop: 16,
-    paddingBottom: 26,
-    alignItems: 'center',
+    width: '100%',
+    maxWidth: 460,
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 30,
+    paddingBottom: 24,
   },
   backButton: {
     alignSelf: 'flex-start',
@@ -169,34 +208,18 @@ const styles = StyleSheet.create({
     height: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 13,
-    backgroundColor: '#F6F6FA',
-  },
-  logoMark: {
-    width: 48,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 12,
-    borderRadius: 16,
-    backgroundColor: colors.primary,
+    borderRadius: 12,
+    backgroundColor: 'transparent',
+    marginBottom: 10,
   },
   title: {
-    marginTop: 21,
     color: colors.text,
     fontFamily: fontFamilies.bold,
-    fontSize: 25,
-  },
-  subtitle: {
-    marginTop: 7,
-    color: '#858593',
-    fontFamily: fontFamilies.regular,
-    fontSize: 12,
-    textAlign: 'center',
+    fontSize: 24,
   },
   form: {
     width: '100%',
-    marginTop: 27,
+    marginTop: 21,
   },
   label: {
     color: colors.text,
@@ -212,9 +235,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
-    borderRadius: 13,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E8E8EF',
+    borderColor: colors.gray3,
     backgroundColor: colors.white,
   },
   input: {
@@ -239,7 +262,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
     marginTop: 22,
-    borderRadius: 14,
+    borderRadius: 12,
     backgroundColor: colors.primary,
     shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 5 },

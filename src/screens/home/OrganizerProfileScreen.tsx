@@ -56,7 +56,7 @@ const organizerEvents: OrganizerEvent[] = [
     title: 'Jo malone london’s mother’s day',
     date: '1ST MAY- SAT -2:00 PM',
     distance: '24 min',
-    image: require('../../assets/images/organizer-event-mothers-day.png'),
+    image: require('../../assets/images/demo-event-image.png'),
     event: {
       id: 'organizer-mothers-day',
       category: 'Community',
@@ -65,8 +65,7 @@ const organizerEvents: OrganizerEvent[] = [
       day: '1',
       location: 'Ho Chi Minh City',
       price: '$18.00',
-      image:
-        'https://images.unsplash.com/photo-1511988617509-a57c8a288659?auto=format&fit=crop&w=1000&q=85',
+      image: require('../../assets/images/demo-event-image.png'),
     },
   },
   {

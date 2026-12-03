@@ -7,6 +7,7 @@ import VerificationScreen from '../screens/auth/VerificationScreen';
 import ResetPasswordScreen from '../screens/auth/ResetPasswordScreen';
 import { StyleSheet } from 'react-native';
 import { colors } from '../constants/appColor';
+import ScreenFocus from './ScreenFocus';
 
 const Stack = createNativeStackNavigator();
 
@@ -14,6 +15,7 @@ const AuthNavigator = () => {
   return (
     <Stack.Navigator
       id="AuthStack"
+      screenLayout={({ children }) => <ScreenFocus>{children}</ScreenFocus>}
       screenOptions={{
         headerShown: false,
       }}

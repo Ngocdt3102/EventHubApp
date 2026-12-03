@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
-  ImageBackground,
   Pressable,
   ScrollView,
   Share,
@@ -18,6 +17,7 @@ import {
 } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import EventImageBackground from '../../components/EventImageBackground';
 import Feather from 'react-native-vector-icons/Feather';
 import { colors } from '../../constants/appColor';
 import { fontFamilies } from '../../constants/fontFamilies';
@@ -77,8 +77,8 @@ const ShareEventScreen = () => {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.backgroundContent}
         >
-          <ImageBackground
-            source={{ uri: event.image }}
+          <EventImageBackground
+            event={event}
             style={styles.hero}
             imageStyle={styles.heroImage}
           >
@@ -107,7 +107,7 @@ const ShareEventScreen = () => {
                 />
               </Pressable>
             </View>
-          </ImageBackground>
+          </EventImageBackground>
 
           <Text style={styles.eventTitle}>{event.title}</Text>
           <View style={styles.attendeesCard}>

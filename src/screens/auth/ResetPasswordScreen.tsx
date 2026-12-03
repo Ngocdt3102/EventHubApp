@@ -13,14 +13,32 @@ import { NavigationProp, ParamListBase, useNavigation } from '@react-navigation/
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Feather from 'react-native-vector-icons/Feather';
 import { colors } from '../../constants/appColor';
+import AuthBackdrop from './AuthBackdrop';
 import { fontFamilies } from '../../constants/fontFamilies';
+
+import { isValidEmail, startChallenge } from '../../auth/authApi';
+import { useAuthSubmit } from '../../auth/useAuthSubmit';
 
 const ResetPasswordScreen = () => {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const [email, setEmail] = useState('');
 
+  const { busy, message, setMessage, submit } = useAuthSubmit();
+  async function handleSubmit() {
+    const address = email.trim();
+    if (!isValidEmail(address)) {
+      setMessage('Enter a valid email address.');
+      return;
+    }
+    await submit(async () => {
+      const challenge = await startChallenge('reset', address);
+      navigation.navigate('VerificationScreen', { challenge });
+    });
+  }
+
   return (
     <SafeAreaView style={styles.safeArea}>
+      <AuthBackdrop />
       <KeyboardAvoidingView
         style={styles.keyboardAvoid}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -39,15 +57,6 @@ const ResetPasswordScreen = () => {
             <Feather name="arrow-left" size={20} color={colors.text} />
           </Pressable>
 
-          <View style={styles.illustration}>
-            <View style={styles.illustrationCircle}>
-              <Feather name="key" size={34} color={colors.primary} />
-            </View>
-            <View style={styles.illustrationBadge}>
-              <Feather name="refresh-cw" size={14} color={colors.white} />
-            </View>
-          </View>
-
           <Text style={styles.title}>Reset password</Text>
           <Text style={styles.description}>
             Enter the email linked to your account and we&apos;ll help you reset
@@ -62,7 +71,7 @@ const ResetPasswordScreen = () => {
                 value={email}
                 onChangeText={setEmail}
                 placeholder="Enter your email"
-                placeholderTextColor="#A6A6B0"
+                placeholderTextColor="#747688"
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoComplete="email"
@@ -73,14 +82,19 @@ const ResetPasswordScreen = () => {
               />
             </View>
 
+            {message ? <Text accessibilityRole="alert" style={styles.formError}>{message}</Text> : null}
+
             <Pressable
               accessibilityRole="button"
+              accessibilityState={{ busy }}
+              disabled={busy}
+              onPress={handleSubmit}
               style={({ pressed }) => [
                 styles.resetButton,
                 pressed && styles.buttonPressed,
               ]}
             >
-              <Text style={styles.resetButtonText}>SEND CODE</Text>
+              <Text style={styles.resetButtonText}>{busy ? 'PLEASE WAIT...' : 'SEND CODE'}</Text>
               <Feather name="arrow-right" size={18} color={colors.white} />
             </Pressable>
           </View>
@@ -108,6 +122,7 @@ const ResetPasswordScreen = () => {
 };
 
 const styles = StyleSheet.create({
+  formError: { color: '#A32030', marginTop: 12, fontSize: 14 },
   safeArea: {
     flex: 1,
     backgroundColor: colors.white,
@@ -117,50 +132,26 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
-    paddingHorizontal: 28,
-    paddingTop: 16,
-    paddingBottom: 26,
+    width: '100%',
+    maxWidth: 460,
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 30,
+    paddingBottom: 24,
   },
   backButton: {
     width: 40,
     height: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 13,
-    backgroundColor: '#F6F6FA',
-  },
-  illustration: {
-    alignSelf: 'center',
-    position: 'relative',
-    marginTop: 48,
-    marginBottom: 26,
-  },
-  illustrationCircle: {
-    width: 100,
-    height: 100,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 50,
-    backgroundColor: '#EEF0FF',
-  },
-  illustrationBadge: {
-    position: 'absolute',
-    right: 0,
-    bottom: 1,
-    width: 30,
-    height: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 15,
-    borderWidth: 3,
-    borderColor: colors.white,
-    backgroundColor: colors.primary,
+    borderRadius: 12,
+    backgroundColor: 'transparent',
+    marginBottom: 10,
   },
   title: {
     color: colors.text,
     fontFamily: fontFamilies.bold,
-    fontSize: 25,
-    textAlign: 'center',
+    fontSize: 24,
   },
   description: {
     marginTop: 10,
@@ -168,10 +159,9 @@ const styles = StyleSheet.create({
     fontFamily: fontFamilies.regular,
     fontSize: 13,
     lineHeight: 20,
-    textAlign: 'center',
   },
   form: {
-    marginTop: 34,
+    marginTop: 21,
   },
   label: {
     color: colors.text,
@@ -180,13 +170,13 @@ const styles = StyleSheet.create({
     marginBottom: 9,
   },
   inputContainer: {
-    minHeight: 54,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 15,
-    borderRadius: 13,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E8E8EF',
+    borderColor: colors.gray3,
     backgroundColor: colors.white,
   },
   input: {
@@ -199,13 +189,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   resetButton: {
-    minHeight: 54,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
     marginTop: 24,
-    borderRadius: 14,
+    borderRadius: 12,
     backgroundColor: colors.primary,
   },
   resetButtonText: {
@@ -223,7 +213,7 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 24,
     padding: 14,
-    borderRadius: 13,
+    borderRadius: 12,
     backgroundColor: '#F3F4FF',
   },
   helpText: {

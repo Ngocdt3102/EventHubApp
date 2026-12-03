@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { useAuthSession } from '../../auth/AuthSession';
+import { useAuthSubmit } from '../../auth/useAuthSubmit';
 import {
-  ImageBackground,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,6 +17,7 @@ import {
 } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import EventImageBackground from '../../components/EventImageBackground';
 import Feather from 'react-native-vector-icons/Feather';
 import { colors } from '../../constants/appColor';
 import { fontFamilies } from '../../constants/fontFamilies';
@@ -28,6 +30,8 @@ type EventDetailsRoute = {
 };
 
 const EventDetailsScreen = () => {
+  const { bookEvent, bookings } = useAuthSession();
+  const { busy, message, submit } = useAuthSubmit();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const { params } = useRoute<RouteProp<EventDetailsRoute, 'EventDetails'>>();
   const { event } = params;
@@ -41,8 +45,8 @@ const EventDetailsScreen = () => {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
         >
-          <ImageBackground
-            source={{ uri: event.image }}
+          <EventImageBackground
+            event={event}
             style={styles.hero}
             imageStyle={styles.heroImage}
           >
@@ -92,7 +96,7 @@ const EventDetailsScreen = () => {
             <View style={styles.categoryBadge}>
               <Text style={styles.categoryText}>{event.category}</Text>
             </View>
-          </ImageBackground>
+          </EventImageBackground>
 
           <View style={styles.details}>
             <View style={styles.titleRow}>
@@ -154,15 +158,13 @@ const EventDetailsScreen = () => {
 
             <Text style={styles.sectionTitle}>About Event</Text>
             <Text style={styles.description}>
-              Join us for an unforgettable {event.category.toLowerCase()} event
-              featuring an amazing lineup, great atmosphere, and memorable
-              moments. Bring your friends and enjoy an evening made for you.
+              {event.description || `Join us for an unforgettable ${event.category.toLowerCase()} event featuring a great atmosphere and memorable moments.`}
             </Text>
 
             <Text style={styles.sectionTitle}>Event gallery</Text>
             <View style={styles.galleryRow}>
-              <ImageBackground
-                source={{ uri: event.image }}
+              <EventImageBackground
+                event={event}
                 style={styles.galleryImage}
                 imageStyle={styles.galleryImageCorners}
               />
@@ -176,6 +178,7 @@ const EventDetailsScreen = () => {
           </View>
         </ScrollView>
 
+        {message ? <Text accessibilityRole="alert" style={styles.bookingError}>{message}</Text> : null}
         <View style={styles.bookingBar}>
           <View>
             <Text style={styles.priceCaption}>Price</Text>
@@ -183,12 +186,14 @@ const EventDetailsScreen = () => {
           </View>
           <Pressable
             accessibilityRole="button"
+            disabled={busy || bookings.some((booking) => booking.eventId === event.id)}
+            onPress={() => submit(() => bookEvent(event.id))}
             style={({ pressed }) => [
               styles.bookButton,
               pressed && styles.buttonPressed,
             ]}
           >
-            <Text style={styles.bookButtonText}>BOOK TICKET</Text>
+            <Text style={styles.bookButtonText}>{bookings.some((booking) => booking.eventId === event.id) ? 'RESERVED' : busy ? 'RESERVING...' : 'RESERVE TICKET'}</Text>
             <Feather name="arrow-right" size={17} color={colors.white} />
           </Pressable>
         </View>
@@ -403,6 +408,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#EBEBF1',
   },
+  bookingError: { color: '#A32030', paddingHorizontal: 16, paddingVertical: 8 },
   bookingBar: {
     flexDirection: 'row',
     alignItems: 'center',

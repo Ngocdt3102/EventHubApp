@@ -1,21 +1,39 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { NavigationProp, ParamListBase, useNavigation } from '@react-navigation/native';
+import { NavigationProp, ParamListBase, RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Feather from 'react-native-vector-icons/Feather';
 import { colors } from '../../constants/appColor';
+import AuthBackdrop from './AuthBackdrop';
 import { fontFamilies } from '../../constants/fontFamilies';
+
+import { AuthChallenge, resendChallenge, verifyChallenge } from '../../auth/authApi';
+import { useAuthSubmit } from '../../auth/useAuthSubmit';
+
+type VerificationParams = { VerificationScreen: { challenge: AuthChallenge } };
 
 const CODE_LENGTH = 4;
 
 const VerificationScreen = () => {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
+  const { params } = useRoute<RouteProp<VerificationParams, 'VerificationScreen'>>();
+  const [challenge, setChallenge] = useState(params.challenge);
+  const [clock, setClock] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setClock(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const waitSeconds = Math.max(0, Math.ceil(((challenge.resendAt ?? 0) - clock) / 1000));
+  const [newPassword, setNewPassword] = useState('');
+  const [status, setStatus] = useState('');
+  const { busy, message, submit } = useAuthSubmit();
   const [code, setCode] = useState(Array(CODE_LENGTH).fill(''));
   const inputRefs = useRef<TextInput[]>([]);
 
@@ -40,11 +58,29 @@ const VerificationScreen = () => {
     inputRefs.current[index - 1]?.focus();
   };
 
-  const isCodeComplete = code.every(Boolean);
+  const isReset = challenge.purpose === 'reset';
+  const canVerify = code.every(Boolean) && (!isReset || newPassword.length >= 8);
+  const verify = () => submit(async () => {
+    await verifyChallenge(challenge, code.join(''), newPassword);
+    navigation.reset({
+      index: 0,
+      routes: [{ name: 'LoginScreen', params: {
+        status: isReset ? 'Password updated. Sign in with your new password.' : 'Email verified. You can sign in now.',
+      } }],
+    });
+  });
+  const resend = () => submit(async () => {
+    setStatus('');
+    setChallenge(await resendChallenge(challenge));
+    setCode(Array(CODE_LENGTH).fill(''));
+    setStatus('A new code was sent.');
+    inputRefs.current[0]?.focus();
+  });
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <View style={styles.content}>
+      <AuthBackdrop />
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Go back"
@@ -54,20 +90,11 @@ const VerificationScreen = () => {
           <Feather name="arrow-left" size={20} color={colors.text} />
         </Pressable>
 
-        <View style={styles.illustration}>
-          <View style={styles.illustrationCircle}>
-            <Feather name="mail" size={34} color={colors.primary} />
-          </View>
-          <View style={styles.illustrationBadge}>
-            <Feather name="check" size={14} color={colors.white} />
-          </View>
-        </View>
-
         <Text style={styles.title}>Verification</Text>
         <Text style={styles.description}>
           We sent a verification code to your email.
         </Text>
-        <Text style={styles.email}>ngoc@example.com</Text>
+        <Text style={styles.email}>{challenge.email}</Text>
 
         <View style={styles.codeRow}>
           {code.map((digit, index) => (
@@ -86,6 +113,8 @@ const VerificationScreen = () => {
                 }
               }}
               keyboardType="number-pad"
+              placeholder="-"
+              placeholderTextColor="#747688"
               maxLength={1}
               selectTextOnFocus
               style={[styles.codeInput, digit ? styles.codeInputFilled : null]}
@@ -96,112 +125,107 @@ const VerificationScreen = () => {
 
         <View style={styles.resendRow}>
           <Text style={styles.resendHint}>Didn&apos;t receive the code? </Text>
-          <Pressable accessibilityRole="button">
-            <Text style={styles.link}>Resend</Text>
+          <Pressable accessibilityRole="button" onPress={resend} disabled={busy || waitSeconds > 0}>
+            <Text style={styles.link}>{waitSeconds > 0 ? `Resend in ${waitSeconds}s` : 'Resend'}</Text>
           </Pressable>
         </View>
 
+        {isReset ? (
+          <TextInput
+            accessibilityLabel="New password"
+            autoComplete="new-password"
+            placeholder="New password (at least 8 characters)"
+            secureTextEntry
+            style={styles.newPassword}
+            value={newPassword}
+            onChangeText={setNewPassword}
+          />
+        ) : null}
+        {message ? <Text accessibilityRole="alert" style={styles.formError}>{message}</Text> : null}
+        {status ? <Text accessibilityLiveRegion="polite" style={styles.status}>{status}</Text> : null}
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ disabled: !isCodeComplete }}
-          disabled={!isCodeComplete}
+          accessibilityState={{ disabled: !canVerify || busy, busy }}
+          disabled={!canVerify || busy}
+          onPress={verify}
           style={({ pressed }) => [
             styles.verifyButton,
-            !isCodeComplete && styles.verifyButtonDisabled,
-            pressed && isCodeComplete ? styles.buttonPressed : null,
+            !canVerify && styles.verifyButtonDisabled,
+            pressed && styles.buttonPressed,
           ]}
         >
-          <Text style={styles.verifyButtonText}>VERIFY</Text>
+          <Text style={styles.verifyButtonText}>{isReset ? 'RESET PASSWORD' : 'VERIFY'}</Text>
           <Feather name="arrow-right" size={18} color={colors.white} />
         </Pressable>
 
-        <View style={styles.footer}>
-          <Feather name="shield" size={15} color="#9999A5" />
-          <Text style={styles.footerText}>Your information is secure</Text>
-        </View>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
+  formError: { color: '#A32030', marginTop: 12, fontSize: 14 },
+  status: { color: colors.primary, marginTop: 12, fontSize: 14 },
+  newPassword: {
+    marginTop: 16,
+    padding: 12,
+    borderWidth: 1,
+    borderRadius: 12,
+    borderColor: colors.gray3,
+    color: colors.text,
+  },
   safeArea: {
     flex: 1,
     backgroundColor: colors.white,
   },
   content: {
-    flex: 1,
-    paddingHorizontal: 28,
-    paddingTop: 16,
-    paddingBottom: 22,
+    flexGrow: 1,
+    width: '100%',
+    maxWidth: 460,
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 30,
+    paddingBottom: 24,
   },
   backButton: {
     width: 40,
     height: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 13,
-    backgroundColor: '#F6F6FA',
-  },
-  illustration: {
-    alignSelf: 'center',
-    position: 'relative',
-    marginTop: 42,
-    marginBottom: 24,
-  },
-  illustrationCircle: {
-    width: 100,
-    height: 100,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 50,
-    backgroundColor: '#EEF0FF',
-  },
-  illustrationBadge: {
-    position: 'absolute',
-    right: 0,
-    bottom: 1,
-    width: 30,
-    height: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 15,
-    borderWidth: 3,
-    borderColor: colors.white,
-    backgroundColor: '#37C77F',
+    borderRadius: 12,
+    backgroundColor: 'transparent',
+    marginBottom: 10,
   },
   title: {
     color: colors.text,
     fontFamily: fontFamilies.bold,
-    fontSize: 25,
-    textAlign: 'center',
+    fontSize: 24,
   },
   description: {
     marginTop: 9,
     color: '#858593',
     fontFamily: fontFamilies.regular,
     fontSize: 13,
-    textAlign: 'center',
   },
   email: {
     marginTop: 5,
     color: colors.text,
     fontFamily: fontFamilies.medium,
     fontSize: 13,
-    textAlign: 'center',
   },
   codeRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: 12,
-    marginTop: 38,
+    marginTop: 26,
   },
   codeInput: {
     flex: 1,
+    minWidth: 0,
     height: 58,
-    borderRadius: 13,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E8E8EF',
+    borderColor: colors.gray3,
     backgroundColor: '#FFFFFF',
     color: colors.text,
     fontFamily: fontFamilies.bold,
@@ -228,13 +252,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   verifyButton: {
-    minHeight: 54,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
     marginTop: 30,
-    borderRadius: 14,
+    borderRadius: 12,
     backgroundColor: colors.primary,
   },
   verifyButtonDisabled: {
@@ -248,19 +272,6 @@ const styles = StyleSheet.create({
   },
   buttonPressed: {
     opacity: 0.82,
-  },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-    marginTop: 'auto',
-    paddingTop: 28,
-  },
-  footerText: {
-    color: '#9999A5',
-    fontFamily: fontFamilies.regular,
-    fontSize: 11,
   },
 });
 

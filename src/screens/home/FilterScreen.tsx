@@ -5,6 +5,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   GestureResponderEvent,
 } from 'react-native';
@@ -12,6 +13,7 @@ import {
   NavigationProp,
   ParamListBase,
   RouteProp,
+  StackActions,
   useNavigation,
   useRoute,
 } from '@react-navigation/native';
@@ -19,11 +21,12 @@ import { StatusBar } from 'expo-status-bar';
 import Feather from 'react-native-vector-icons/Feather';
 import { colors } from '../../constants/appColor';
 import { fontFamilies } from '../../constants/fontFamilies';
-import { EventFilters } from '../../types/EventFilters';
+import { EventDateFilter, EventFilters } from '../../types/EventFilters';
+import { isDateKey } from '../../data/eventDates';
 
 type FilterRouteParams = {
   Filter: {
-    returnTo: 'SearchScreen' | 'SeeAllEvents' | 'MapView';
+    returnTo: 'SearchScreen' | 'SeeAllEvents' | 'MapView' | 'MapTab';
     filters?: EventFilters;
   };
 };
@@ -35,6 +38,7 @@ const categories = [
   { label: 'Food', icon: 'coffee' },
   { label: 'Travel', icon: 'map' },
 ] as const;
+const dateChoices = ['Today', 'Tomorrow', 'This week'] as const;
 const locations = ['New York, USA', 'Ho Chi Minh City', 'All locations'];
 
 const FilterScreen = () => {
@@ -43,15 +47,18 @@ const FilterScreen = () => {
   const [selectedCategories, setSelectedCategories] = useState(
     params.filters?.categories ?? [],
   );
-  const [selectedDate, setSelectedDate] = useState('Tomorrow');
+  const [selectedDate, setSelectedDate] = useState<EventDateFilter | undefined>(params.filters?.date);
+  const [showExactDate, setShowExactDate] = useState(typeof params.filters?.date === 'object');
+  const [exactDate, setExactDate] = useState(typeof params.filters?.date === 'object' ? params.filters.date.exact : '');
+  const [dateError, setDateError] = useState('');
   const [location, setLocation] = useState(
     params.filters?.location || locations[0],
   );
   const [locationSelected, setLocationSelected] = useState(
     Boolean(params.filters?.location),
   );
-  const [minPrice, setMinPrice] = useState(params.filters?.minPrice ?? 20);
-  const [maxPrice, setMaxPrice] = useState(params.filters?.maxPrice ?? 120);
+  const [minPrice, setMinPrice] = useState(params.filters?.minPrice ?? 0);
+  const [maxPrice, setMaxPrice] = useState(params.filters?.maxPrice ?? 200);
   const [trackWidth, setTrackWidth] = useState(0);
 
   const toggleCategory = (category: string) => {
@@ -87,22 +94,36 @@ const FilterScreen = () => {
 
   const reset = () => {
     setSelectedCategories([]);
-    setSelectedDate('Tomorrow');
+    setSelectedDate(undefined);
+    setShowExactDate(false);
+    setExactDate('');
+    setDateError('');
     setLocation(locations[0]);
     setLocationSelected(false);
-    setMinPrice(20);
-    setMaxPrice(120);
+    setMinPrice(0);
+    setMaxPrice(200);
   };
 
   const apply = () => {
+    const date = exactDate.trim();
+    if (showExactDate && !isDateKey(date)) {
+      setDateError('Enter a valid date in YYYY-MM-DD format.');
+      return;
+    }
+
     const filters: EventFilters = {
       categories: selectedCategories,
+      date: showExactDate ? { exact: date } : selectedDate,
       minPrice,
       maxPrice,
       location: locationSelected && location !== 'All locations' ? location : '',
     };
 
-    navigation.navigate(params.returnTo, { filters });
+    if (params.returnTo === 'MapTab') {
+      navigation.dispatch(StackActions.popTo('Main', { screen: 'Map', params: { filters } }, { merge: true }));
+      return;
+    }
+    navigation.dispatch(StackActions.popTo(params.returnTo, { filters }, { merge: true }));
   };
 
   return (
@@ -158,15 +179,19 @@ const FilterScreen = () => {
 
           <Text style={styles.sectionTitle}>Time &amp; Date</Text>
           <View style={styles.dateChoices}>
-            {['Today', 'Tomorrow', 'This week'].map((date) => {
-              const isSelected = selectedDate === date;
+            {dateChoices.map((date) => {
+              const isSelected = !showExactDate && selectedDate === date;
 
               return (
                 <Pressable
                   key={date}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
-                  onPress={() => setSelectedDate(date)}
+                  onPress={() => {
+                    setShowExactDate(false);
+                    setDateError('');
+                    setSelectedDate(isSelected ? undefined : date);
+                  }}
                   style={[styles.dateButton, isSelected && styles.dateSelected]}
                 >
                   <Text
@@ -183,14 +208,32 @@ const FilterScreen = () => {
           </View>
           <Pressable
             accessibilityRole="button"
-            onPress={() => setSelectedDate('This week')}
+            accessibilityState={{ expanded: showExactDate }}
+            onPress={() => {
+              setShowExactDate(!showExactDate);
+              setSelectedDate(undefined);
+              setDateError('');
+            }}
             style={styles.calendarButton}
           >
             <Feather name="calendar" size={20} color={colors.primary} />
-            <Text style={styles.calendarText}>Choose from calendar</Text>
+            <Text style={styles.calendarText}>Choose a specific date</Text>
             <Feather name="chevron-right" size={19} color={colors.primary} />
           </Pressable>
 
+          {showExactDate ? (
+            <View>
+              <TextInput
+                accessibilityLabel="Specific date"
+                placeholder="YYYY-MM-DD"
+                style={styles.exactDate}
+                value={exactDate}
+                onChangeText={setExactDate}
+                maxLength={10}
+              />
+              {dateError ? <Text accessibilityRole="alert" style={styles.dateError}>{dateError}</Text> : null}
+            </View>
+          ) : null}
           <Text style={[styles.sectionTitle, styles.locationHeading]}>
             Location
           </Text>
@@ -396,6 +439,8 @@ const styles = StyleSheet.create({
   dateTextSelected: {
     color: colors.white,
   },
+  exactDate: { marginTop: 10, padding: 12, borderWidth: 1, borderColor: '#E8E8EF', borderRadius: 10 },
+  dateError: { color: '#A32030', marginTop: 6 },
   calendarButton: {
     height: 42,
     flexDirection: 'row',

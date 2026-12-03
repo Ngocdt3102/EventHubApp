@@ -13,6 +13,7 @@ import NotificationScreen from '../screens/home/NotificationScreen';
 import OrganizerProfileScreen from '../screens/home/OrganizerProfileScreen';
 import InviteFriendScreen from '../screens/home/InviteFriendScreen';
 import ShareEventScreen from '../screens/home/ShareEventScreen';
+import ScreenFocus from './ScreenFocus';
 
 const Stack = createNativeStackNavigator();
 
@@ -20,6 +21,7 @@ const MainNavigator = () => {
   return (
     <Stack.Navigator
       id="MainStack"
+      screenLayout={({ children }) => <ScreenFocus>{children}</ScreenFocus>}
       screenOptions={{
         headerShown: false,
       }}

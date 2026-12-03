@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
+  Switch,
   Platform,
   Pressable,
   ScrollView,
@@ -9,20 +11,46 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { NavigationProp, ParamListBase, useNavigation } from '@react-navigation/native';
+import { NavigationProp, ParamListBase, RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { SvgXml } from 'react-native-svg';
+import { facebookLogo, googleLogo } from '../../assets/socialLogos';
 import Feather from 'react-native-vector-icons/Feather';
 import { colors } from '../../constants/appColor';
+import AuthBackdrop from './AuthBackdrop';
 import { fontFamilies } from '../../constants/fontFamilies';
+
+import { isValidEmail, signIn } from '../../auth/authApi';
+import { startSocialLogin } from '../../auth/socialLogin';
+import { useAuthSession } from '../../auth/AuthSession';
+import { useAuthSubmit } from '../../auth/useAuthSubmit';
 
 const LoginScreen = () => {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
+  const { params } = useRoute<RouteProp<{ LoginScreen: { status?: string } | undefined }, 'LoginScreen'>>();
   const [email, setEmail] = useState('');
+  const [remember, setRemember] = useState(true);
   const [password, setPassword] = useState('');
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
+  const { setSession, socialError } = useAuthSession();
+  const { busy, message, setMessage, submit } = useAuthSubmit();
+  const socialLogin = (provider: 'google' | 'facebook') => submit(async () => {
+    const result = await startSocialLogin(provider, remember);
+    if (result) await setSession(result.accessToken, result.remember);
+  });
+  async function handleSubmit() {
+    const address = email.trim();
+    if (!isValidEmail(address) || !password) {
+      setMessage('Enter a valid email address and your password.');
+      return;
+    }
+    await submit(async () => setSession(await signIn(address, password), remember));
+  }
+
   return (
     <SafeAreaView style={styles.safeArea}>
+      <AuthBackdrop />
       <KeyboardAvoidingView
         style={styles.keyboardAvoid}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -32,24 +60,23 @@ const LoginScreen = () => {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.logoMark}>
-            <Feather name="calendar" size={27} color={colors.white} />
-          </View>
-          <Text style={styles.brand}>EventHub</Text>
-          <Text style={styles.title}>Sign in</Text>
-          <Text style={styles.subtitle}>
-            Welcome back! Sign in to continue.
-          </Text>
+          <Image
+            accessibilityLabel="EventHub"
+            source={require('../../assets/images/text-logo.png')}
+            resizeMode="contain"
+            style={styles.logo}
+          />
+          <Text accessibilityRole="header" style={styles.title}>Sign in</Text>
 
+          {params?.status ? <Text accessibilityLiveRegion="polite" style={styles.status}>{params.status}</Text> : null}
           <View style={styles.form}>
-            <Text style={styles.label}>Email</Text>
             <View style={styles.inputContainer}>
               <Feather name="mail" size={18} color="#9B9BA8" />
               <TextInput
                 value={email}
                 onChangeText={setEmail}
-                placeholder="Enter your email"
-                placeholderTextColor="#A6A6B0"
+                placeholder="Email"
+                placeholderTextColor="#747688"
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoComplete="email"
@@ -60,22 +87,13 @@ const LoginScreen = () => {
               />
             </View>
 
-            <View style={styles.passwordLabelRow}>
-              <Text style={styles.label}>Password</Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => navigation.navigate('ResetPasswordScreen')}
-              >
-                <Text style={styles.link}>Forgot password?</Text>
-              </Pressable>
-            </View>
             <View style={styles.inputContainer}>
               <Feather name="lock" size={18} color="#9B9BA8" />
               <TextInput
                 value={password}
                 onChangeText={setPassword}
-                placeholder="Enter your password"
-                placeholderTextColor="#A6A6B0"
+                placeholder="Password"
+                placeholderTextColor="#747688"
                 secureTextEntry={!isPasswordVisible}
                 autoComplete="password"
                 textContentType="password"
@@ -99,14 +117,36 @@ const LoginScreen = () => {
               </Pressable>
             </View>
 
+            <View style={styles.options}>
+              <View style={styles.remember}>
+                <Switch
+                  accessibilityLabel="Remember me"
+                  onValueChange={setRemember}
+                  trackColor={{ true: colors.primary }}
+                  thumbColor={colors.white}
+                  {...Platform.select({ web: { activeThumbColor: colors.white } })}
+                  value={remember}
+                />
+                <Text style={styles.rememberLabel}>Remember me</Text>
+              </View>
+              <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ResetPasswordScreen')}>
+                <Text style={styles.link}>Forgot password?</Text>
+              </Pressable>
+            </View>
+
+            {message || socialError ? <Text accessibilityRole="alert" style={styles.formError}>{message || socialError}</Text> : null}
+
             <Pressable
               accessibilityRole="button"
+              accessibilityState={{ busy }}
+              disabled={busy}
+              onPress={handleSubmit}
               style={({ pressed }) => [
                 styles.signInButton,
                 pressed && styles.buttonPressed,
               ]}
             >
-              <Text style={styles.signInText}>SIGN IN</Text>
+              <Text style={styles.signInText}>{busy ? 'PLEASE WAIT...' : 'SIGN IN'}</Text>
               <Feather name="arrow-right" size={18} color={colors.white} />
             </Pressable>
           </View>
@@ -120,22 +160,26 @@ const LoginScreen = () => {
           <View style={styles.socialButtons}>
             <Pressable
               accessibilityRole="button"
+              onPress={() => socialLogin('google')}
+              disabled={busy}
               style={({ pressed }) => [
                 styles.socialButton,
                 pressed && styles.buttonPressed,
               ]}
             >
-              <Text style={styles.googleIcon}>G</Text>
+              <SvgXml xml={googleLogo} width={20} height={20} />
               <Text style={styles.socialText}>Continue with Google</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
+              onPress={() => socialLogin('facebook')}
+              disabled={busy}
               style={({ pressed }) => [
                 styles.socialButton,
                 pressed && styles.buttonPressed,
               ]}
             >
-              <Feather name="facebook" size={18} color="#1877F2" />
+              <SvgXml xml={facebookLogo} width={20} height={20} />
               <Text style={styles.socialText}>Continue with Facebook</Text>
             </Pressable>
           </View>
@@ -156,6 +200,12 @@ const LoginScreen = () => {
 };
 
 const styles = StyleSheet.create({
+  status: { color: colors.primary, marginTop: 12, textAlign: 'center' },
+  logo: { width: 162, height: 114, alignSelf: 'center', marginTop: 62, marginBottom: 35 },
+  options: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  remember: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  rememberLabel: { fontFamily: fontFamilies.regular, fontSize: 14, color: colors.text },
+  formError: { color: '#A32030', marginTop: 12, fontSize: 14 },
   safeArea: {
     flex: 1,
     backgroundColor: colors.white,
@@ -165,60 +215,31 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
-    paddingHorizontal: 28,
-    paddingTop: 32,
-    paddingBottom: 28,
-    alignItems: 'center',
-  },
-  logoMark: {
-    width: 52,
-    height: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 17,
-    backgroundColor: colors.primary,
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.22,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  brand: {
-    marginTop: 9,
-    color: colors.primary,
-    fontFamily: fontFamilies.bold,
-    fontSize: 16,
+    width: '100%',
+    maxWidth: 460,
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 30,
+    paddingBottom: 24,
   },
   title: {
-    marginTop: 35,
     color: colors.text,
     fontFamily: fontFamilies.bold,
-    fontSize: 27,
-  },
-  subtitle: {
-    marginTop: 8,
-    color: '#858593',
-    fontFamily: fontFamilies.regular,
-    fontSize: 13,
+    fontSize: 24,
   },
   form: {
     width: '100%',
-    marginTop: 32,
-  },
-  label: {
-    color: colors.text,
-    fontFamily: fontFamilies.medium,
-    fontSize: 13,
-    marginBottom: 9,
+    marginTop: 21,
   },
   inputContainer: {
-    minHeight: 54,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 15,
-    borderRadius: 13,
+    marginBottom: 19,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E8E8EF',
+    borderColor: colors.gray3,
     backgroundColor: '#FFFFFF',
   },
   input: {
@@ -230,25 +251,19 @@ const styles = StyleSheet.create({
     fontFamily: fontFamilies.regular,
     fontSize: 13,
   },
-  passwordLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 20,
-  },
   link: {
     color: colors.primary,
     fontFamily: fontFamilies.medium,
     fontSize: 12,
   },
   signInButton: {
-    minHeight: 54,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
     marginTop: 26,
-    borderRadius: 14,
+    borderRadius: 12,
     backgroundColor: colors.primary,
     shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 5 },
@@ -293,15 +308,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 11,
-    borderRadius: 13,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E8E8EF',
+    borderColor: colors.gray3,
     backgroundColor: colors.white,
-  },
-  googleIcon: {
-    color: '#4285F4',
-    fontFamily: fontFamilies.bold,
-    fontSize: 17,
   },
   socialText: {
     color: colors.text,

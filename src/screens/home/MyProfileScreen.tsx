@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import { useAuthSession } from '../../auth/AuthSession';
+import { useAuthSubmit } from '../../auth/useAuthSubmit';
+import React, { useEffect, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -30,14 +32,26 @@ const initialInterests = [
 
 const MyProfileScreen = () => {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
-  const [name, setName] = useState('Ashfak Sayem');
-  const [about, setAbout] = useState(
-    'Enjoy your favorite dishe and a lovely your friends and family and have a great time. Food from local food trucks will be available for purchase.',
-  );
+  const { profile, saveProfile } = useAuthSession();
+  const { busy, message, submit } = useAuthSubmit();
+  const [name, setName] = useState('');
+  const [about, setAbout] = useState('');
+  const [photo, setPhoto] = useState('');
   const [isEditing, setIsEditing] = useState(false);
   const [isEditingInterests, setIsEditingInterests] = useState(false);
   const [showFullAbout, setShowFullAbout] = useState(false);
-  const [interests, setInterests] = useState(initialInterests);
+  const [interests, setInterests] = useState<typeof initialInterests>([]);
+  useEffect(() => {
+    if (!profile) return;
+    setName(profile.name);
+    setAbout(profile.about);
+    setPhoto(profile.photo);
+    setInterests(initialInterests.filter(({ label }) => profile.interests.includes(label)));
+  }, [profile]);
+  const save = (finish: () => void) => submit(async () => {
+    await saveProfile({ name, about, photo, interests: interests.map(({ label }) => label) });
+    finish();
+  });
 
   const toggleInterest = (label: string) => {
     setInterests((current) => {
@@ -73,10 +87,13 @@ const MyProfileScreen = () => {
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
         >
-          <Image
-            source={require('../../assets/images/profile-avatar.png')}
-            style={styles.avatar}
-          />
+          {profile?.photo ? (
+            <Image source={{ uri: profile.photo }} style={styles.avatar} />
+          ) : (
+            <View style={[styles.avatar, { alignItems: 'center', justifyContent: 'center', backgroundColor: '#EEF0FF' }]}>
+              <Text style={styles.name}>{(profile?.name || 'E').slice(0, 1).toUpperCase()}</Text>
+            </View>
+          )}
           {isEditing ? (
             <TextInput
               value={name}
@@ -86,24 +103,19 @@ const MyProfileScreen = () => {
               placeholder="Your name"
             />
           ) : (
-            <Text style={styles.name}>{name}</Text>
+            <Text style={styles.name}>{profile?.name ?? "EventHub member"}</Text>
           )}
 
-          <View style={styles.stats}>
-            <View style={styles.stat}>
-              <Text style={styles.statCount}>350</Text>
-              <Text style={styles.statLabel}>Following</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.stat}>
-              <Text style={styles.statCount}>346</Text>
-              <Text style={styles.statLabel}>Followers</Text>
-            </View>
-          </View>
+          {isEditing ? (
+            <TextInput value={photo} onChangeText={setPhoto} accessibilityLabel="Profile photo URL"
+              placeholder="https:// profile photo URL" keyboardType="url" style={styles.nameInput} />
+          ) : null}
+          {message ? <Text accessibilityRole="alert" style={{ color: '#A32030' }}>{message}</Text> : null}
 
           <Pressable
             accessibilityRole="button"
-            onPress={() => setIsEditing((current) => !current)}
+            disabled={busy || !profile || isEditingInterests}
+            onPress={() => isEditing ? save(() => setIsEditing(false)) : setIsEditing(true)}
             style={styles.editButton}
           >
             <Feather
@@ -150,9 +162,8 @@ const MyProfileScreen = () => {
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ selected: isEditingInterests }}
-              onPress={() =>
-                setIsEditingInterests((current) => !current)
-              }
+              disabled={busy || !profile || isEditing}
+              onPress={() => isEditingInterests ? save(() => setIsEditingInterests(false)) : setIsEditingInterests(true)}
               style={styles.changeButton}
             >
               <Feather name="edit-3" size={12} color={colors.primary} />

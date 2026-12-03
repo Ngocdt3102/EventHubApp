@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   DimensionValue,
-  ImageBackground,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -19,19 +18,17 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import Svg, { Path, Rect, Text as SvgText } from 'react-native-svg';
+import EventImageBackground from '../../components/EventImageBackground';
 import Feather from 'react-native-vector-icons/Feather';
 import { colors } from '../../constants/appColor';
 import { fontFamilies } from '../../constants/fontFamilies';
-import { events } from '../../data/events';
+import { useAuthSession } from '../../auth/AuthSession';
 import { EventData } from '../../types/EventData';
+import { matchesEventDate } from '../../data/eventDates';
 import { EventFilters } from '../../types/EventFilters';
 
-type MapRoute = {
-  MapView: {
-    event?: EventData;
-    filters?: EventFilters;
-  };
-};
+type MapParams = { event?: EventData; filters?: EventFilters };
+type MapRoute = { MapView: MapParams; Map: MapParams };
 
 const categoryColors: Record<string, string> = {
   Music: '#6976F8',
@@ -109,8 +106,10 @@ const MapArtwork = () => (
 );
 
 const MapViewScreen = () => {
+  const { events } = useAuthSession();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
-  const { params } = useRoute<RouteProp<MapRoute, 'MapView'>>();
+  const route = useRoute<RouteProp<MapRoute, 'MapView' | 'Map'>>();
+  const { params = {} } = route;
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedEventId, setSelectedEventId] = useState(
@@ -136,12 +135,13 @@ const MapViewScreen = () => {
             filters.categories.includes(event.category)) &&
           (!filters || price >= filters.minPrice) &&
           (!filters || price <= filters.maxPrice) &&
-          (!filters?.location ||
+          matchesEventDate(event.localDate, filters?.date) &&
+        (!filters?.location ||
             event.location.toLowerCase().includes(filters.location.toLowerCase()));
 
         return matchesCategory && matchesSearch && matchesFilters;
       }),
-    [filters, searchTerm, selectedCategory],
+    [events, filters, searchTerm, selectedCategory],
   );
   const selectedEvent =
     visibleEvents.find((event) => event.id === selectedEventId) ??
@@ -195,6 +195,7 @@ const MapViewScreen = () => {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={styles.categories}
           contentContainerStyle={styles.categoryList}
         >
           {categoryNames.map((category) => {
@@ -275,7 +276,7 @@ const MapViewScreen = () => {
           accessibilityLabel="Filter map events"
           onPress={() =>
             navigation.navigate('Filter', {
-              returnTo: 'MapView',
+              returnTo: route.name === 'Map' ? 'MapTab' : 'MapView',
               filters,
             })
           }
@@ -290,6 +291,7 @@ const MapViewScreen = () => {
             showsHorizontalScrollIndicator={false}
             snapToInterval={327}
             decelerationRate="fast"
+            style={styles.eventCarousel}
             contentContainerStyle={styles.eventCards}
           >
             {visibleEvents.map((event) => {
@@ -303,8 +305,8 @@ const MapViewScreen = () => {
                   onPress={() => navigation.navigate('EventDetails', { event })}
                   style={styles.eventCard}
                 >
-                  <ImageBackground
-                    source={{ uri: event.image }}
+                  <EventImageBackground
+                    event={event}
                     style={styles.eventImage}
                     imageStyle={styles.eventImageCorners}
                   />
@@ -412,6 +414,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: colors.white,
   },
+  categories: {
+    flexGrow: 0,
+  },
   categoryList: {
     gap: 10,
     paddingHorizontal: 24,
@@ -471,6 +476,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 24,
     bottom: 178,
+    zIndex: 1,
     width: 51,
     height: 51,
     alignItems: 'center',
@@ -482,6 +488,12 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 9,
     elevation: 4,
+  },
+  eventCarousel: {
+    position: 'absolute',
+    bottom: 14,
+    left: 0,
+    right: 0,
   },
   eventCards: {
     gap: 12,
@@ -545,8 +557,10 @@ const styles = StyleSheet.create({
     padding: 2,
   },
   emptyCard: {
-    marginHorizontal: 24,
-    marginBottom: 18,
+    position: 'absolute',
+    left: 24,
+    right: 24,
+    bottom: 18,
     padding: 22,
     borderRadius: 16,
     backgroundColor: colors.white,
