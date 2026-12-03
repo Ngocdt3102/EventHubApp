@@ -44,7 +44,7 @@ const MenuScreen = () => {
     {
       label: 'Calendar',
       icon: 'calendar',
-      onPress: () => navigation.navigate('MyEvents'),
+      onPress: () => navigation.navigate('Calendar'),
     },
     {
       label: 'Bookmark',
