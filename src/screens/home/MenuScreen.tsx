@@ -54,7 +54,7 @@ const MenuScreen = () => {
     {
       label: 'Contact Us',
       icon: 'mail',
-      onPress: () => showUnavailable('Contact Us'),
+      onPress: () => navigation.navigate('Contact'),
     },
     {
       label: 'Settings',

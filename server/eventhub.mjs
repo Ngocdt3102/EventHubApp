@@ -34,6 +34,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
     CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, owner TEXT REFERENCES users(id), payload TEXT, capacity INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS bookmarks (userId TEXT REFERENCES users(id), eventId TEXT, PRIMARY KEY(userId,eventId));
     CREATE TABLE IF NOT EXISTS bookings (userId TEXT REFERENCES users(id), eventId TEXT, bookedAt INTEGER, PRIMARY KEY(userId,eventId));
+    CREATE TABLE IF NOT EXISTS support (id TEXT PRIMARY KEY, userId TEXT REFERENCES users(id), subject TEXT NOT NULL, body TEXT NOT NULL, createdAt INTEGER NOT NULL);
   `);
   const one = (sql, ...args) => db.prepare(sql).get(...args);
   const all = (sql, ...args) => db.prepare(sql).all(...args);
@@ -171,6 +172,14 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
     }
     if (path === '/events' && req.method === 'GET') return { events: all('SELECT payload FROM events ORDER BY rowid DESC').map(row => JSON.parse(row.payload)) };
     const user = requireUser(req);
+    if (path === '/support') {
+      limit('support:' + user.id, 10, 3600000);
+      const subject = text(body.subject, 120), content = text(body.body, 4000);
+      if (!subject || !content) throw fail(400, 'Enter a subject and a description.');
+      const id = randomUUID();
+      run('INSERT INTO support VALUES (?,?,?,?,?)', id, user.id, subject, content, now());
+      return { id };
+    }
     if (path === '/logout') {
       run('DELETE FROM sessions WHERE token = ?', digest('session', req.headers.authorization.slice(7)));
       return {};
@@ -218,7 +227,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
     throw fail(404, 'Endpoint not found.');
   }
   const root = staticDir && resolve(staticDir);
-  const apiPaths = new Set(['/login','/signup','/password/reset/request','/password/reset/confirm','/verification/resend','/verification/confirm','/me','/logout','/profile','/events','/bookings','/bookmarks','/oauth/exchange','/oauth/native/start','/oauth/native/poll']);
+  const apiPaths = new Set(['/login','/signup','/password/reset/request','/password/reset/confirm','/verification/resend','/verification/confirm','/me','/logout','/profile','/events','/bookings','/bookmarks','/support','/oauth/exchange','/oauth/native/start','/oauth/native/poll']);
   const server = createServer(async (req, res) => {
     const allowed = req.headers.origin && req.headers.origin === origin;
     if (allowed) res.setHeader('Access-Control-Allow-Origin', origin);
