@@ -14,6 +14,7 @@ import OrganizerProfileScreen from '../screens/home/OrganizerProfileScreen';
 import InviteFriendScreen from '../screens/home/InviteFriendScreen';
 import ShareEventScreen from '../screens/home/ShareEventScreen';
 import ScreenFocus from './ScreenFocus';
+import MessagesScreen from '../screens/home/MessagesScreen';
 import SettingsScreen from '../screens/home/SettingsScreen';
 import ContactScreen from '../screens/home/ContactScreen';
 import HelpScreen from '../screens/home/HelpScreen';
@@ -32,6 +33,7 @@ const MainNavigator = () => {
       }}
     >
       <Stack.Screen name="Main" component={TabNavigator} />
+      <Stack.Screen name="Messages" component={MessagesScreen} options={{ headerShown: true, title: "Messages" }} />
       <Stack.Screen name="Settings" component={SettingsScreen} options={{ headerShown: true, title: "Settings" }} />
       <Stack.Screen name="Contact" component={ContactScreen} options={{ headerShown: true, title: "Contact Us" }} />
       <Stack.Screen name="Help" component={HelpScreen} options={{ headerShown: true, title: "Help & FAQs" }} />

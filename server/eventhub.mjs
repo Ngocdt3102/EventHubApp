@@ -36,6 +36,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
     CREATE TABLE IF NOT EXISTS bookings (userId TEXT REFERENCES users(id), eventId TEXT, bookedAt INTEGER, PRIMARY KEY(userId,eventId));
     CREATE TABLE IF NOT EXISTS support (id TEXT PRIMARY KEY, userId TEXT REFERENCES users(id), subject TEXT NOT NULL, body TEXT NOT NULL, createdAt INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS settings (userId TEXT PRIMARY KEY REFERENCES users(id), notifications INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, sender TEXT REFERENCES users(id), recipient TEXT REFERENCES users(id), content TEXT NOT NULL, sentAt INTEGER NOT NULL);
   `);
   const one = (sql, ...args) => db.prepare(sql).get(...args);
   const all = (sql, ...args) => db.prepare(sql).all(...args);
@@ -173,6 +174,18 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
     }
     if (path === '/events' && req.method === 'GET') return { events: all('SELECT payload FROM events ORDER BY rowid DESC').map(row => JSON.parse(row.payload)) };
     const user = requireUser(req);
+    if (path === '/messages') {
+      if (req.method === 'GET') return { messages: all(
+        'SELECT m.id, u.name, m.content, m.sentAt, m.sender = ? AS outgoing FROM messages m JOIN users u ON u.id = CASE WHEN m.sender = ? THEN m.recipient ELSE m.sender END WHERE m.sender = ? OR m.recipient = ? ORDER BY m.sentAt DESC LIMIT 100',
+        user.id, user.id, user.id, user.id,
+      ).map(item => ({ ...item, outgoing: Boolean(item.outgoing) })) };
+      limit('message:' + user.id, 30, 600000);
+      const recipient = one('SELECT id FROM users WHERE email = ?', email);
+      const content = text(body.content, 2000);
+      if (!recipient || recipient.id === user.id || !content) throw fail(400, 'Enter another member’s email and a message.');
+      run('INSERT INTO messages VALUES (?,?,?,?,?)', randomUUID(), user.id, recipient.id, content, now());
+      return {};
+    }
     if (path === '/settings') {
       if (req.method === 'GET') return { notifications: one('SELECT notifications FROM settings WHERE userId=?', user.id)?.notifications !== 0 };
       if (typeof body.notifications !== 'boolean') throw fail(400, 'Choose a notification preference.');
@@ -234,7 +247,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
     throw fail(404, 'Endpoint not found.');
   }
   const root = staticDir && resolve(staticDir);
-  const apiPaths = new Set(['/login','/signup','/password/reset/request','/password/reset/confirm','/verification/resend','/verification/confirm','/me','/logout','/profile','/events','/bookings','/bookmarks','/support','/settings','/oauth/exchange','/oauth/native/start','/oauth/native/poll']);
+  const apiPaths = new Set(['/login','/signup','/password/reset/request','/password/reset/confirm','/verification/resend','/verification/confirm','/me','/logout','/profile','/events','/bookings','/bookmarks','/support','/settings','/messages','/oauth/exchange','/oauth/native/start','/oauth/native/poll']);
   const server = createServer(async (req, res) => {
     const allowed = req.headers.origin && req.headers.origin === origin;
     if (allowed) res.setHeader('Access-Control-Allow-Origin', origin);
@@ -257,7 +270,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
         }
       }
       if (!apiPaths.has(url.pathname)) throw fail(404, 'Endpoint not found.');
-      if (!(req.method === 'POST' || (req.method === 'GET' && ['/events','/me','/bookings','/bookmarks','/settings'].includes(url.pathname)))) throw fail(405, 'Method not allowed.');
+      if (!(req.method === 'POST' || (req.method === 'GET' && ['/events','/me','/bookings','/bookmarks','/settings','/messages'].includes(url.pathname)))) throw fail(405, 'Method not allowed.');
       let raw = '';
       for await (const chunk of req) {
         raw += chunk;

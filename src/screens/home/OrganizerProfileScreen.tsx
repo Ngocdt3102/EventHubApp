@@ -138,7 +138,7 @@ const OrganizerProfileScreen = () => {
   const [savedEvents, setSavedEvents] = useState<string[]>([]);
 
   const openMessages = () => {
-    Alert.alert('Messages', 'Messaging is not available in this demo yet.');
+    navigation.navigate('Messages');
   };
 
   const toggleSavedEvent = (id: string) => {
