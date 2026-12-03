@@ -64,7 +64,7 @@ const MenuScreen = () => {
     {
       label: 'Helps & FAQs',
       icon: 'help-circle',
-      onPress: () => showUnavailable('Helps & FAQs'),
+      onPress: () => navigation.navigate('Help'),
     },
     {
       label: 'Sign Out',
