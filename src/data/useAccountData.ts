@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '../auth/authApi';
 import { EventData } from '../types/EventData';
 import { events as sampleEvents } from './events';
@@ -54,6 +54,6 @@ export function useAccountData(accessToken: string | null) {
     await api('bookmarks', { eventId, saved }, accessToken);
     setBookmarks(current => saved ? [...new Set([...current, eventId])] : current.filter(id => id !== eventId));
   };
-  const request = <T,>(path: string, body?: object) => api<T>(path, body, accessToken);
+  const request = useCallback(<T,>(path: string, body?: object) => api<T>(path, body, accessToken), [accessToken]);
   return { bookmarks, saveBookmark, request, profile, events: published.length ? [...published, ...sampleEvents] : sampleEvents, bookings, dataError, saveProfile, createEvent, bookEvent };
 }

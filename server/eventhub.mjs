@@ -35,6 +35,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
     CREATE TABLE IF NOT EXISTS bookmarks (userId TEXT REFERENCES users(id), eventId TEXT, PRIMARY KEY(userId,eventId));
     CREATE TABLE IF NOT EXISTS bookings (userId TEXT REFERENCES users(id), eventId TEXT, bookedAt INTEGER, PRIMARY KEY(userId,eventId));
     CREATE TABLE IF NOT EXISTS support (id TEXT PRIMARY KEY, userId TEXT REFERENCES users(id), subject TEXT NOT NULL, body TEXT NOT NULL, createdAt INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS settings (userId TEXT PRIMARY KEY REFERENCES users(id), notifications INTEGER NOT NULL);
   `);
   const one = (sql, ...args) => db.prepare(sql).get(...args);
   const all = (sql, ...args) => db.prepare(sql).all(...args);
@@ -172,6 +173,12 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
     }
     if (path === '/events' && req.method === 'GET') return { events: all('SELECT payload FROM events ORDER BY rowid DESC').map(row => JSON.parse(row.payload)) };
     const user = requireUser(req);
+    if (path === '/settings') {
+      if (req.method === 'GET') return { notifications: one('SELECT notifications FROM settings WHERE userId=?', user.id)?.notifications !== 0 };
+      if (typeof body.notifications !== 'boolean') throw fail(400, 'Choose a notification preference.');
+      run('INSERT INTO settings VALUES (?,?) ON CONFLICT(userId) DO UPDATE SET notifications=excluded.notifications', user.id, Number(body.notifications));
+      return { notifications: body.notifications };
+    }
     if (path === '/support') {
       limit('support:' + user.id, 10, 3600000);
       const subject = text(body.subject, 120), content = text(body.body, 4000);
@@ -227,7 +234,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
     throw fail(404, 'Endpoint not found.');
   }
   const root = staticDir && resolve(staticDir);
-  const apiPaths = new Set(['/login','/signup','/password/reset/request','/password/reset/confirm','/verification/resend','/verification/confirm','/me','/logout','/profile','/events','/bookings','/bookmarks','/support','/oauth/exchange','/oauth/native/start','/oauth/native/poll']);
+  const apiPaths = new Set(['/login','/signup','/password/reset/request','/password/reset/confirm','/verification/resend','/verification/confirm','/me','/logout','/profile','/events','/bookings','/bookmarks','/support','/settings','/oauth/exchange','/oauth/native/start','/oauth/native/poll']);
   const server = createServer(async (req, res) => {
     const allowed = req.headers.origin && req.headers.origin === origin;
     if (allowed) res.setHeader('Access-Control-Allow-Origin', origin);
@@ -250,7 +257,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
         }
       }
       if (!apiPaths.has(url.pathname)) throw fail(404, 'Endpoint not found.');
-      if (!(req.method === 'POST' || (req.method === 'GET' && ['/events','/me','/bookings','/bookmarks'].includes(url.pathname)))) throw fail(405, 'Method not allowed.');
+      if (!(req.method === 'POST' || (req.method === 'GET' && ['/events','/me','/bookings','/bookmarks','/settings'].includes(url.pathname)))) throw fail(405, 'Method not allowed.');
       let raw = '';
       for await (const chunk of req) {
         raw += chunk;

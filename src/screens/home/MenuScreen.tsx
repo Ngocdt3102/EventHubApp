@@ -59,7 +59,7 @@ const MenuScreen = () => {
     {
       label: 'Settings',
       icon: 'settings',
-      onPress: () => showUnavailable('Settings'),
+      onPress: () => navigation.navigate('Settings'),
     },
     {
       label: 'Helps & FAQs',
