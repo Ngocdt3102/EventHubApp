@@ -1,4 +1,4 @@
-﻿import { createServer } from 'node:http';
+import { createServer } from 'node:http';
 import { createHmac, randomBytes, randomInt, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import { createReadStream, statSync } from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
@@ -32,6 +32,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
     CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, userId TEXT REFERENCES users(id), expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS challenges (id TEXT PRIMARY KEY, email TEXT, purpose TEXT, name TEXT, password TEXT, code TEXT, expires INTEGER, resendAt INTEGER, attempts INTEGER DEFAULT 0);
     CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, owner TEXT REFERENCES users(id), payload TEXT, capacity INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS bookmarks (userId TEXT REFERENCES users(id), eventId TEXT, PRIMARY KEY(userId,eventId));
     CREATE TABLE IF NOT EXISTS bookings (userId TEXT REFERENCES users(id), eventId TEXT, bookedAt INTEGER, PRIMARY KEY(userId,eventId));
   `);
   const one = (sql, ...args) => db.prepare(sql).get(...args);
@@ -174,6 +175,14 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
       run('DELETE FROM sessions WHERE token = ?', digest('session', req.headers.authorization.slice(7)));
       return {};
     }
+    if (path === '/bookmarks') {
+      if (req.method === 'GET') return { bookmarks: all('SELECT eventId FROM bookmarks WHERE userId = ?', user.id).map(row => row.eventId) };
+      const id = text(body.eventId, 80);
+      if (typeof body.saved !== 'boolean' || (!seedIds.has(id) && !one('SELECT id FROM events WHERE id=?', id))) throw fail(400, 'Unknown event.');
+      if (body.saved) run('INSERT OR IGNORE INTO bookmarks VALUES (?, ?)', user.id, id);
+      else run('DELETE FROM bookmarks WHERE userId=? AND eventId=?', user.id, id);
+      return {};
+    }
     if (path === '/me') return { profile: profile(user) };
     if (path === '/profile') {
       const name = text(body.name, 100);
@@ -209,7 +218,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
     throw fail(404, 'Endpoint not found.');
   }
   const root = staticDir && resolve(staticDir);
-  const apiPaths = new Set(['/login','/signup','/password/reset/request','/password/reset/confirm','/verification/resend','/verification/confirm','/me','/logout','/profile','/events','/bookings','/oauth/exchange','/oauth/native/start','/oauth/native/poll']);
+  const apiPaths = new Set(['/login','/signup','/password/reset/request','/password/reset/confirm','/verification/resend','/verification/confirm','/me','/logout','/profile','/events','/bookings','/bookmarks','/oauth/exchange','/oauth/native/start','/oauth/native/poll']);
   const server = createServer(async (req, res) => {
     const allowed = req.headers.origin && req.headers.origin === origin;
     if (allowed) res.setHeader('Access-Control-Allow-Origin', origin);
@@ -232,7 +241,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
         }
       }
       if (!apiPaths.has(url.pathname)) throw fail(404, 'Endpoint not found.');
-      if (!(req.method === 'POST' || (req.method === 'GET' && ['/events','/me','/bookings'].includes(url.pathname)))) throw fail(405, 'Method not allowed.');
+      if (!(req.method === 'POST' || (req.method === 'GET' && ['/events','/me','/bookings','/bookmarks'].includes(url.pathname)))) throw fail(405, 'Method not allowed.');
       let raw = '';
       for await (const chunk of req) {
         raw += chunk;

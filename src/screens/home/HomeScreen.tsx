@@ -18,17 +18,19 @@ const categories = [
 ] as const;
 
 const HomeScreen = () => {
-  const { events } = useAuthSession();
+  const { events, bookmarks: favoriteIds, saveBookmark } = useAuthSession();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const { width } = useWindowDimensions();
   const [selectedCategory, setSelectedCategory] = useState<string>();
-  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+  const [bookmarkError, setBookmarkError] = useState('');
   const visibleEvents = selectedCategory ? events.filter((event) => event.category === selectedCategory) : events;
   const cardWidth = Math.min(320, Math.round(width * 0.6));
 
-  const toggleFavorite = (id: string) => setFavoriteIds((current) =>
-    current.includes(id) ? current.filter((eventId) => eventId !== id) : [...current, id],
-  );
+  const toggleFavorite = async (id: string) => {
+    setBookmarkError('');
+    try { await saveBookmark(id, !favoriteIds.includes(id)); }
+    catch (error) { setBookmarkError(error instanceof Error ? error.message : 'Could not save bookmark.'); }
+  };
 
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
@@ -87,6 +89,7 @@ const HomeScreen = () => {
               <Feather name="chevron-right" size={16} color={colors.gray} />
             </Pressable>
           </View>
+          {bookmarkError ? <Text accessibilityRole="alert">{bookmarkError}</Text> : null}
           {visibleEvents.length ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cards}>
               {visibleEvents.map((event) => (

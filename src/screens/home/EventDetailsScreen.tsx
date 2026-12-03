@@ -30,12 +30,12 @@ type EventDetailsRoute = {
 };
 
 const EventDetailsScreen = () => {
-  const { bookEvent, bookings } = useAuthSession();
+  const { bookEvent, bookings, bookmarks, saveBookmark } = useAuthSession();
   const { busy, message, submit } = useAuthSubmit();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const { params } = useRoute<RouteProp<EventDetailsRoute, 'EventDetails'>>();
   const { event } = params;
-  const [isFavorite, setIsFavorite] = useState(false);
+  const isFavorite = bookmarks.includes(event.id);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
@@ -82,7 +82,8 @@ const EventDetailsScreen = () => {
                   accessibilityLabel={
                     isFavorite ? 'Remove from favorites' : 'Add to favorites'
                   }
-                  onPress={() => setIsFavorite((value) => !value)}
+                  disabled={busy}
+                  onPress={() => submit(() => saveBookmark(event.id, !isFavorite))}
                   style={styles.heroIconButton}
                 >
                   <Feather

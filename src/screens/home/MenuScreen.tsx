@@ -49,7 +49,7 @@ const MenuScreen = () => {
     {
       label: 'Bookmark',
       icon: 'bookmark',
-      onPress: () => navigation.navigate('SeeAllEvents'),
+      onPress: () => navigation.navigate('Bookmarks'),
     },
     {
       label: 'Contact Us',

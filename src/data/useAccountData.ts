@@ -11,11 +11,13 @@ export function useAccountData(accessToken: string | null) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [published, setPublished] = useState<EventData[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [bookmarks, setBookmarks] = useState<string[]>([]);
   const [dataError, setDataError] = useState('');
   useEffect(() => {
     let active = true;
     setProfile(null);
     setBookings([]);
+    setBookmarks([]);
     setPublished([]);
     setDataError('');
     if (!accessToken) return;
@@ -23,8 +25,10 @@ export function useAccountData(accessToken: string | null) {
       api<{ profile: Profile }>('me', undefined, accessToken),
       api<{ events: EventData[] }>('events'),
       api<{ bookings: Booking[] }>('bookings', undefined, accessToken),
-    ]).then(([account, catalog, tickets]) => {
+      api<{ bookmarks: string[] }>('bookmarks', undefined, accessToken),
+    ]).then(([account, catalog, tickets, saved]) => {
       if (!active) return;
+      if (saved.status === 'fulfilled') setBookmarks(saved.value.bookmarks);
       if (account.status === 'fulfilled') setProfile(account.value.profile);
       if (catalog.status === 'fulfilled') setPublished(catalog.value.events);
       if (tickets.status === 'fulfilled') setBookings(tickets.value.bookings);
@@ -46,5 +50,10 @@ export function useAccountData(accessToken: string | null) {
     const result = await api<{ booking: Booking }>('bookings', { eventId }, accessToken);
     setBookings((current) => [result.booking, ...current.filter((item) => item.eventId !== eventId)]);
   };
-  return { profile, events: published.length ? [...published, ...sampleEvents] : sampleEvents, bookings, dataError, saveProfile, createEvent, bookEvent };
+  const saveBookmark = async (eventId: string, saved: boolean) => {
+    await api('bookmarks', { eventId, saved }, accessToken);
+    setBookmarks(current => saved ? [...new Set([...current, eventId])] : current.filter(id => id !== eventId));
+  };
+  const request = <T,>(path: string, body?: object) => api<T>(path, body, accessToken);
+  return { bookmarks, saveBookmark, request, profile, events: published.length ? [...published, ...sampleEvents] : sampleEvents, bookings, dataError, saveProfile, createEvent, bookEvent };
 }
