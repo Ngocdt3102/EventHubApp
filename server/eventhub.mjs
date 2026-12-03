@@ -36,6 +36,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
     CREATE TABLE IF NOT EXISTS bookings (userId TEXT REFERENCES users(id), eventId TEXT, bookedAt INTEGER, PRIMARY KEY(userId,eventId));
     CREATE TABLE IF NOT EXISTS support (id TEXT PRIMARY KEY, userId TEXT REFERENCES users(id), subject TEXT NOT NULL, body TEXT NOT NULL, createdAt INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS settings (userId TEXT PRIMARY KEY REFERENCES users(id), notifications INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS invitations (id TEXT PRIMARY KEY, sender TEXT REFERENCES users(id), recipient TEXT REFERENCES users(id), eventId TEXT, sentAt INTEGER NOT NULL, UNIQUE(sender,recipient,eventId));
     CREATE TABLE IF NOT EXISTS dismissed_notices (userId TEXT REFERENCES users(id), noticeId TEXT, PRIMARY KEY(userId,noticeId));
     CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, sender TEXT REFERENCES users(id), recipient TEXT REFERENCES users(id), content TEXT NOT NULL, sentAt INTEGER NOT NULL);
   `);
@@ -121,7 +122,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
       limit('mail-address:' + email, 3, 600000);
       if (path !== '/signup') return issue({ email, purpose: 'reset', name: '', password: null });
       const name = text(body.name, 100);
-      if (!name || !validPassword(body.password)) throw fail(400, 'Enter your name and a password of 8–128 characters.');
+      if (!name || !validPassword(body.password)) throw fail(400, 'Enter your name and a password of 8â€“128 characters.');
       if (one('SELECT id FROM users WHERE email = ?', email)) throw fail(409, 'Use another email or sign in.');
       return issue({ email, name, password: hashPassword(body.password), purpose: 'signup' });
     }
@@ -154,7 +155,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
           if (one('SELECT id FROM users WHERE email = ?', record.email)) throw fail(409, 'This email is already registered.');
           run('INSERT INTO users (id,email,name,password) VALUES (?,?,?,?)', randomUUID(), record.email, record.name, record.password);
         } else {
-          if (!validPassword(body.newPassword)) throw fail(400, 'Enter a password of 8–128 characters.');
+          if (!validPassword(body.newPassword)) throw fail(400, 'Enter a password of 8â€“128 characters.');
           const user = one('SELECT id FROM users WHERE email = ? AND password IS NOT NULL', record.email);
           if (!user) throw fail(400, 'Incorrect verification code.');
           run('UPDATE users SET password = ? WHERE id = ?', hashPassword(body.newPassword), user.id);
@@ -175,6 +176,15 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
     }
     if (path === '/events' && req.method === 'GET') return { events: all('SELECT payload FROM events ORDER BY rowid DESC').map(row => JSON.parse(row.payload)) };
     const user = requireUser(req);
+    if (path === '/invitations') {
+      limit('invite:' + user.id, 25, 600000);
+      const recipient = one('SELECT id FROM users WHERE email = ?', email);
+      const id = text(body.eventId, 80);
+      if (!recipient || recipient.id === user.id) throw fail(400, 'Enter another member?s email.');
+      if (!seedIds.has(id) && !one('SELECT id FROM events WHERE id=?', id)) throw fail(404, 'Event not found.');
+      run('INSERT OR IGNORE INTO invitations VALUES (?,?,?,?,?)', randomUUID(), user.id, recipient.id, id, now());
+      return {};
+    }
     if (path === '/notifications') {
       if (req.method === 'POST') {
         if (!Array.isArray(body.ids) || body.ids.length > 100 || body.ids.some(id => typeof id !== 'string' || id.length > 90)) throw fail(400, 'Invalid notification list.');
@@ -186,8 +196,9 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
       if (one('SELECT notifications FROM settings WHERE userId=?', user.id)?.notifications === 0) return { notifications: [] };
       const messages = all("SELECT 'message:' || m.id AS id, 'Message from ' || u.name AS title, m.sentAt AS createdAt, 'message' AS type FROM messages m JOIN users u ON u.id=m.sender WHERE m.recipient=? ORDER BY m.sentAt DESC LIMIT 100", user.id);
       const bookings = all("SELECT 'booking:' || eventId AS id, 'Ticket reserved' AS title, bookedAt AS createdAt, 'booking' AS type, eventId FROM bookings WHERE userId=? ORDER BY bookedAt DESC LIMIT 100", user.id);
+      const invitations = all("SELECT 'invite:' || i.id AS id, 'Event invitation from ' || u.name AS title, i.sentAt AS createdAt, 'invite' AS type, i.eventId FROM invitations i JOIN users u ON u.id=i.sender WHERE i.recipient=? ORDER BY i.sentAt DESC LIMIT 100", user.id);
       const dismissed = new Set(all('SELECT noticeId FROM dismissed_notices WHERE userId=?', user.id).map(row => row.noticeId));
-      return { notifications: [...messages, ...bookings].filter(item => !dismissed.has(item.id)).sort((a,b) => b.createdAt - a.createdAt).slice(0,100) };
+      return { notifications: [...messages, ...bookings, ...invitations].filter(item => !dismissed.has(item.id)).sort((a,b) => b.createdAt - a.createdAt).slice(0,100) };
     }
     if (path === '/messages') {
       if (req.method === 'GET') return { messages: all(
@@ -197,7 +208,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
       limit('message:' + user.id, 30, 600000);
       const recipient = one('SELECT id FROM users WHERE email = ?', email);
       const content = text(body.content, 2000);
-      if (!recipient || recipient.id === user.id || !content) throw fail(400, 'Enter another member’s email and a message.');
+      if (!recipient || recipient.id === user.id || !content) throw fail(400, 'Enter another memberâ€™s email and a message.');
       run('INSERT INTO messages VALUES (?,?,?,?,?)', randomUUID(), user.id, recipient.id, content, now());
       return {};
     }
@@ -262,7 +273,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
     throw fail(404, 'Endpoint not found.');
   }
   const root = staticDir && resolve(staticDir);
-  const apiPaths = new Set(['/login','/signup','/password/reset/request','/password/reset/confirm','/verification/resend','/verification/confirm','/me','/logout','/profile','/events','/bookings','/bookmarks','/support','/settings','/messages','/notifications','/oauth/exchange','/oauth/native/start','/oauth/native/poll']);
+  const apiPaths = new Set(['/login','/signup','/password/reset/request','/password/reset/confirm','/verification/resend','/verification/confirm','/me','/logout','/profile','/events','/bookings','/bookmarks','/support','/settings','/messages','/notifications','/invitations','/oauth/exchange','/oauth/native/start','/oauth/native/poll']);
   const server = createServer(async (req, res) => {
     const allowed = req.headers.origin && req.headers.origin === origin;
     if (allowed) res.setHeader('Access-Control-Allow-Origin', origin);

@@ -72,7 +72,7 @@ const EventDetailsScreen = () => {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Invite friends"
-                  onPress={() => navigation.navigate('InviteFriend')}
+                  onPress={() => navigation.navigate('InviteFriend', { eventId: event.id, title: event.title })}
                   style={styles.heroIconButton}
                 >
                   <Feather name="user-plus" size={18} color={colors.text} />
