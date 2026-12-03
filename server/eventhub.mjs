@@ -36,6 +36,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
     CREATE TABLE IF NOT EXISTS bookings (userId TEXT REFERENCES users(id), eventId TEXT, bookedAt INTEGER, PRIMARY KEY(userId,eventId));
     CREATE TABLE IF NOT EXISTS support (id TEXT PRIMARY KEY, userId TEXT REFERENCES users(id), subject TEXT NOT NULL, body TEXT NOT NULL, createdAt INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS settings (userId TEXT PRIMARY KEY REFERENCES users(id), notifications INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS dismissed_notices (userId TEXT REFERENCES users(id), noticeId TEXT, PRIMARY KEY(userId,noticeId));
     CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, sender TEXT REFERENCES users(id), recipient TEXT REFERENCES users(id), content TEXT NOT NULL, sentAt INTEGER NOT NULL);
   `);
   const one = (sql, ...args) => db.prepare(sql).get(...args);
@@ -174,6 +175,20 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
     }
     if (path === '/events' && req.method === 'GET') return { events: all('SELECT payload FROM events ORDER BY rowid DESC').map(row => JSON.parse(row.payload)) };
     const user = requireUser(req);
+    if (path === '/notifications') {
+      if (req.method === 'POST') {
+        if (!Array.isArray(body.ids) || body.ids.length > 100 || body.ids.some(id => typeof id !== 'string' || id.length > 90)) throw fail(400, 'Invalid notification list.');
+        return atomic(() => {
+          for (const id of body.ids) run('INSERT OR IGNORE INTO dismissed_notices VALUES (?,?)', user.id, id);
+          return {};
+        });
+      }
+      if (one('SELECT notifications FROM settings WHERE userId=?', user.id)?.notifications === 0) return { notifications: [] };
+      const messages = all("SELECT 'message:' || m.id AS id, 'Message from ' || u.name AS title, m.sentAt AS createdAt, 'message' AS type FROM messages m JOIN users u ON u.id=m.sender WHERE m.recipient=? ORDER BY m.sentAt DESC LIMIT 100", user.id);
+      const bookings = all("SELECT 'booking:' || eventId AS id, 'Ticket reserved' AS title, bookedAt AS createdAt, 'booking' AS type, eventId FROM bookings WHERE userId=? ORDER BY bookedAt DESC LIMIT 100", user.id);
+      const dismissed = new Set(all('SELECT noticeId FROM dismissed_notices WHERE userId=?', user.id).map(row => row.noticeId));
+      return { notifications: [...messages, ...bookings].filter(item => !dismissed.has(item.id)).sort((a,b) => b.createdAt - a.createdAt).slice(0,100) };
+    }
     if (path === '/messages') {
       if (req.method === 'GET') return { messages: all(
         'SELECT m.id, u.name, m.content, m.sentAt, m.sender = ? AS outgoing FROM messages m JOIN users u ON u.id = CASE WHEN m.sender = ? THEN m.recipient ELSE m.sender END WHERE m.sender = ? OR m.recipient = ? ORDER BY m.sentAt DESC LIMIT 100',
@@ -247,7 +262,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
     throw fail(404, 'Endpoint not found.');
   }
   const root = staticDir && resolve(staticDir);
-  const apiPaths = new Set(['/login','/signup','/password/reset/request','/password/reset/confirm','/verification/resend','/verification/confirm','/me','/logout','/profile','/events','/bookings','/bookmarks','/support','/settings','/messages','/oauth/exchange','/oauth/native/start','/oauth/native/poll']);
+  const apiPaths = new Set(['/login','/signup','/password/reset/request','/password/reset/confirm','/verification/resend','/verification/confirm','/me','/logout','/profile','/events','/bookings','/bookmarks','/support','/settings','/messages','/notifications','/oauth/exchange','/oauth/native/start','/oauth/native/poll']);
   const server = createServer(async (req, res) => {
     const allowed = req.headers.origin && req.headers.origin === origin;
     if (allowed) res.setHeader('Access-Control-Allow-Origin', origin);
@@ -270,7 +285,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
         }
       }
       if (!apiPaths.has(url.pathname)) throw fail(404, 'Endpoint not found.');
-      if (!(req.method === 'POST' || (req.method === 'GET' && ['/events','/me','/bookings','/bookmarks','/settings','/messages'].includes(url.pathname)))) throw fail(405, 'Method not allowed.');
+      if (!(req.method === 'POST' || (req.method === 'GET' && ['/events','/me','/bookings','/bookmarks','/settings','/messages','/notifications'].includes(url.pathname)))) throw fail(405, 'Method not allowed.');
       let raw = '';
       for await (const chunk of req) {
         raw += chunk;
