@@ -3,6 +3,7 @@ import { createHmac, randomBytes, randomInt, randomUUID, scryptSync, timingSafeE
 import { createReadStream, statSync } from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { createBilling } from './billing.mjs';
 import { createOAuth } from './oauth.mjs';
 
 const token = () => randomBytes(32).toString('hex');
@@ -22,7 +23,7 @@ const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), 
 const now = () => Date.now();
 const seedIds = new Map([['music-concert','2026-12-18'],['food-festival','2026-12-23'],['art-exhibition','2026-12-24']]);
 
-export function createEventHub({ filename = ':memory:', sendCode, staticDir, origin, otpSecret = token(), oauthEnv = {} } = {}) {
+export function createEventHub({ filename = ':memory:', sendCode, staticDir, origin, otpSecret = token(), oauthEnv = {}, billingEnv = {} } = {}) {
   const db = new DatabaseSync(filename);
   db.exec(`
     PRAGMA journal_mode=WAL;
@@ -33,6 +34,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
     CREATE TABLE IF NOT EXISTS challenges (id TEXT PRIMARY KEY, email TEXT, purpose TEXT, name TEXT, password TEXT, code TEXT, expires INTEGER, resendAt INTEGER, attempts INTEGER DEFAULT 0);
     CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, owner TEXT REFERENCES users(id), payload TEXT, capacity INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS bookmarks (userId TEXT REFERENCES users(id), eventId TEXT, PRIMARY KEY(userId,eventId));
+    CREATE TABLE IF NOT EXISTS billing_sessions (userId TEXT REFERENCES users(id), product TEXT, stripeId TEXT NOT NULL, PRIMARY KEY(userId,product));
     CREATE TABLE IF NOT EXISTS bookings (userId TEXT REFERENCES users(id), eventId TEXT, bookedAt INTEGER, PRIMARY KEY(userId,eventId));
     CREATE TABLE IF NOT EXISTS support (id TEXT PRIMARY KEY, userId TEXT REFERENCES users(id), subject TEXT NOT NULL, body TEXT NOT NULL, createdAt INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS settings (userId TEXT PRIMARY KEY REFERENCES users(id), notifications INTEGER NOT NULL);
@@ -43,6 +45,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
   const one = (sql, ...args) => db.prepare(sql).get(...args);
   const all = (sql, ...args) => db.prepare(sql).all(...args);
   const run = (sql, ...args) => db.prepare(sql).run(...args);
+  const billing = createBilling({ origin, env: billingEnv, one, run, fail });
   function atomic(action) {
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -122,7 +125,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
       limit('mail-address:' + email, 3, 600000);
       if (path !== '/signup') return issue({ email, purpose: 'reset', name: '', password: null });
       const name = text(body.name, 100);
-      if (!name || !validPassword(body.password)) throw fail(400, 'Enter your name and a password of 8â€“128 characters.');
+      if (!name || !validPassword(body.password)) throw fail(400, 'Enter your name and a password of 8Ã¢â‚¬â€œ128 characters.');
       if (one('SELECT id FROM users WHERE email = ?', email)) throw fail(409, 'Use another email or sign in.');
       return issue({ email, name, password: hashPassword(body.password), purpose: 'signup' });
     }
@@ -155,7 +158,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
           if (one('SELECT id FROM users WHERE email = ?', record.email)) throw fail(409, 'This email is already registered.');
           run('INSERT INTO users (id,email,name,password) VALUES (?,?,?,?)', randomUUID(), record.email, record.name, record.password);
         } else {
-          if (!validPassword(body.newPassword)) throw fail(400, 'Enter a password of 8â€“128 characters.');
+          if (!validPassword(body.newPassword)) throw fail(400, 'Enter a password of 8Ã¢â‚¬â€œ128 characters.');
           const user = one('SELECT id FROM users WHERE email = ? AND password IS NOT NULL', record.email);
           if (!user) throw fail(400, 'Incorrect verification code.');
           run('UPDATE users SET password = ? WHERE id = ?', hashPassword(body.newPassword), user.id);
@@ -176,6 +179,24 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
     }
     if (path === '/events' && req.method === 'GET') return { events: all('SELECT payload FROM events ORDER BY rowid DESC').map(row => JSON.parse(row.payload)) };
     const user = requireUser(req);
+    if (path === '/checkout/ticket') {
+      limit('checkout:' + user.id, 30, 600000);
+      const id = text(body.eventId, 80);
+      if (!one('SELECT eventId FROM bookings WHERE userId=? AND eventId=?', user.id, id)) throw fail(409, 'Reserve a ticket first.');
+      const row = one('SELECT payload FROM events WHERE id=?', id);
+      const event = row ? JSON.parse(row.payload) : {
+        title: 'EventHub ticket',
+        price: { 'music-concert': '$45.00', 'food-festival': '$18.00', 'art-exhibition': '$12.00' }[id],
+      };
+      const cents = Math.round(Number(event.price?.slice(1)) * 100);
+      if (!Number.isFinite(cents)) throw fail(404, 'Event not found.');
+      if (!cents) return { status: 'free' };
+      return billing.checkout(user, 'ticket:' + id, {
+        mode: 'payment', 'line_items[0][quantity]': '1',
+        'line_items[0][price_data][currency]': 'usd', 'line_items[0][price_data][unit_amount]': String(cents),
+        'line_items[0][price_data][product_data][name]': event.title,
+      }, body.start === true);
+    }
     if (path === '/invitations') {
       limit('invite:' + user.id, 25, 600000);
       const recipient = one('SELECT id FROM users WHERE email = ?', email);
@@ -208,7 +229,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
       limit('message:' + user.id, 30, 600000);
       const recipient = one('SELECT id FROM users WHERE email = ?', email);
       const content = text(body.content, 2000);
-      if (!recipient || recipient.id === user.id || !content) throw fail(400, 'Enter another memberâ€™s email and a message.');
+      if (!recipient || recipient.id === user.id || !content) throw fail(400, 'Enter another memberÃ¢â‚¬â„¢s email and a message.');
       run('INSERT INTO messages VALUES (?,?,?,?,?)', randomUUID(), user.id, recipient.id, content, now());
       return {};
     }
@@ -273,7 +294,7 @@ export function createEventHub({ filename = ':memory:', sendCode, staticDir, ori
     throw fail(404, 'Endpoint not found.');
   }
   const root = staticDir && resolve(staticDir);
-  const apiPaths = new Set(['/login','/signup','/password/reset/request','/password/reset/confirm','/verification/resend','/verification/confirm','/me','/logout','/profile','/events','/bookings','/bookmarks','/support','/settings','/messages','/notifications','/invitations','/oauth/exchange','/oauth/native/start','/oauth/native/poll']);
+  const apiPaths = new Set(['/login','/signup','/password/reset/request','/password/reset/confirm','/verification/resend','/verification/confirm','/me','/logout','/profile','/events','/bookings','/bookmarks','/support','/settings','/messages','/notifications','/invitations','/checkout/ticket','/oauth/exchange','/oauth/native/start','/oauth/native/poll']);
   const server = createServer(async (req, res) => {
     const allowed = req.headers.origin && req.headers.origin === origin;
     if (allowed) res.setHeader('Access-Control-Allow-Origin', origin);

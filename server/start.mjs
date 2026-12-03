@@ -29,5 +29,5 @@ if (localMail) {
     if (!response.ok) throw Error('Email delivery failed.');
   };
 }
-createEventHub({ filename: join(dataDir, 'eventhub.sqlite'), sendCode, staticDir: process.env.EVENTHUB_WEB_DIR ?? 'dist', origin, otpSecret, oauthEnv: process.env })
+createEventHub({ filename: join(dataDir, 'eventhub.sqlite'), sendCode, staticDir: process.env.EVENTHUB_WEB_DIR ?? 'dist', origin, otpSecret, oauthEnv: process.env, billingEnv: process.env })
   .listen(port, host, () => console.log('EventHub API and web: ' + origin));

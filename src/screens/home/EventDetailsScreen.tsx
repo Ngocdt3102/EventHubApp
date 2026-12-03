@@ -180,6 +180,12 @@ const EventDetailsScreen = () => {
         </ScrollView>
 
         {message ? <Text accessibilityRole="alert" style={styles.bookingError}>{message}</Text> : null}
+        {bookings.some(booking => booking.eventId === event.id) && Number(event.price.replace(/[^0-9.]/g, '')) > 0 ? (
+          <Pressable accessibilityRole="button" style={{ padding: 12, alignItems: 'center' }}
+            onPress={() => navigation.navigate('Checkout', { eventId: event.id })}>
+            <Text style={{ color: colors.primary }}>Ticket payment</Text>
+          </Pressable>
+        ) : null}
         <View style={styles.bookingBar}>
           <View>
             <Text style={styles.priceCaption}>Price</Text>
